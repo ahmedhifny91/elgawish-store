@@ -110,7 +110,7 @@ export default function Materials({ can }) {
         </div>
       )}
 
-      {modal?.type === 'edit' && <MaterialForm material={modal.material} categories={categories} onClose={close} />}
+      {modal?.type === 'edit' && <MaterialForm material={modal.material} cost={modal.material ? costs[modal.material.id] : null} canCost={canCost} categories={categories} onClose={close} />}
       {modal?.type === 'purchase' && <PurchaseForm material={modal.material} onClose={close} />}
       {modal?.type === 'use' && <UseForm material={modal.material} onClose={close} />}
       {modal?.type === 'adjust' && <AdjustForm material={modal.material} onClose={close} />}
@@ -154,22 +154,26 @@ export function UnitFields({ f, setF }) {
   )
 }
 
-function MaterialForm({ material, categories, onClose }) {
+function MaterialForm({ material, cost, canCost, categories, onClose }) {
   const isNew = !material
   const [f, setF] = useState({
     name: material?.name || '', category: material?.category || '', unit: material?.unit || 'قطعة',
     has_pack: Boolean(material?.purchase_unit), purchase_unit: material?.purchase_unit || '', purchase_factor: material?.purchase_factor ?? '',
     min_quantity: material?.min_quantity ?? '', supplier: material?.supplier || '', notes: material?.notes || '',
     active: material?.active ?? true,
-    quantity: material ? String(Number(material.quantity)) : '',
   })
-  const [opening, setOpening] = useState({ qty: '', price: '', mode: 'pack', priceMode: 'total' })
+  const [opening, setOpening] = useState(isNew
+    ? { qty: '', price: '', mode: 'pack', priceMode: 'total' }
+    : { qty: String(Number(material.quantity)), mode: 'unit', price: cost ? String(Number(cost.avg_cost)) : '', priceMode: 'each' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const factor = f.has_pack ? parseNum(f.purchase_factor) : NaN
   const tmp = { unit: f.unit, purchase_unit: f.has_pack ? f.purchase_unit : null, purchase_factor: factor > 0 ? factor : null }
   const open = computePurchase(tmp, opening)
+  // في التعديل: الكمية ممكن تبقى صفر
+  const editQty = parseNum(opening.qty) * (tmp.purchase_unit && tmp.purchase_factor && opening.mode === 'pack' ? tmp.purchase_factor : 1)
+  const editUnitCost = open.unitCost
 
   async function save(e) {
     e.preventDefault(); setBusy(true); setError('')
@@ -185,9 +189,11 @@ function MaterialForm({ material, categories, onClose }) {
       err = r.error; id = r.data?.id
     } else {
       err = (await supabase.from('materials').update(payload).eq('id', id)).error
-      const newQty = parseNum(f.quantity)
-      if (!err && !isNaN(newQty) && newQty !== Number(material.quantity)) {
-        err = (await supabase.rpc('record_adjust', { p_material: id, p_new_qty: newQty, p_note: 'تعديل الكمية' })).error
+      if (!err && !isNaN(editQty) && editQty !== Number(material.quantity)) {
+        err = (await supabase.rpc('record_adjust', { p_material: id, p_new_qty: editQty, p_note: 'تعديل الكمية' })).error
+      }
+      if (!err && canCost && !isNaN(editUnitCost) && editUnitCost !== Number(cost?.avg_cost ?? -1)) {
+        err = (await supabase.rpc('set_material_cost', { p_material: id, p_unit_cost: editUnitCost })).error
       }
     }
     if (!err && isNew && open.baseQty > 0) {
@@ -215,26 +221,17 @@ function MaterialForm({ material, categories, onClose }) {
           </label>
         </div>
         <UnitFields f={f} setF={setF} />
-        {!isNew && (
-          <div className="sub-box">
-            <label>الكمية الموجودة عندك دلوقتي ({f.unit})
-              <input value={f.quantity} onChange={set('quantity')} inputMode="decimal" />
-            </label>
-            {!isNaN(parseNum(f.quantity)) && parseNum(f.quantity) !== Number(material.quantity) && (
-              <div className="muted small">هتتسجل كحركة جرد: {parseNum(f.quantity) > Number(material.quantity) ? '+' : ''}{num(parseNum(f.quantity) - Number(material.quantity), 3)} {f.unit}. لو دي كمية اشتريتها جديد استخدم "+ شراء" علشان التكلفة تتحسب صح.</div>
-            )}
-          </div>
-        )}
         <div className="two even">
           <label>نبّهني لما الكمية توصل لـ ({f.unit})<input value={f.min_quantity} onChange={set('min_quantity')} inputMode="decimal" placeholder="0" /></label>
           <label>المورد<input value={f.supplier} onChange={set('supplier')} /></label>
         </div>
-        {isNew && (
-          <div className="sub-box">
-            <div className="bold small">الكمية الموجودة عندك دلوقتي (اختياري)</div>
-            <PurchaseInputs material={tmp} v={opening} setV={setOpening} />
-          </div>
-        )}
+        <div className="sub-box">
+          <div className="bold small">الكمية الموجودة عندك دلوقتي{canCost ? ' وسعرها' : ''}{isNew ? ' (اختياري)' : ''}</div>
+          <PurchaseInputs material={tmp} v={opening} setV={setOpening} noPrice={!canCost} />
+          {!isNew && !isNaN(editQty) && editQty !== Number(material.quantity) && (
+            <div className="muted small">فرق الكمية ({editQty > Number(material.quantity) ? '+' : ''}{num(editQty - Number(material.quantity), 3)} {f.unit}) هيتسجل في سجل الحركات كتعديل.</div>
+          )}
+        </div>
         <label>ملاحظات<textarea rows="2" value={f.notes} onChange={set('notes')} /></label>
         {!isNew && <label className="check"><input type="checkbox" checked={!f.active} onChange={e => setF({ ...f, active: !e.target.checked })} /><span>إخفاء الخامة (مبقيناش بنستخدمها)</span></label>}
         {error && <div className="alert">{error}</div>}
@@ -260,7 +257,7 @@ export function computePurchase(m, v) {
   return { hasPack, mode, baseQty, total, unitCost }
 }
 
-export function PurchaseInputs({ material: m, v, setV, compact = false }) {
+export function PurchaseInputs({ material: m, v, setV, compact = false, noPrice = false }) {
   const c = computePurchase(m, v)
   const buyUnit = c.mode === 'pack' ? m.purchase_unit : m.unit
   return (
@@ -277,7 +274,7 @@ export function PurchaseInputs({ material: m, v, setV, compact = false }) {
             ) : <span className="unit-tag">{m.unit}</span>}
           </div>
         </label>
-        <label>السعر (ج.م)
+        {!noPrice && <label>السعر (ج.م)
           <div className="inline">
             <input value={v.price} onChange={e => setV({ ...v, price: e.target.value })} inputMode="decimal" placeholder="0" />
             <select value={v.priceMode} onChange={e => setV({ ...v, priceMode: e.target.value })}>
@@ -285,9 +282,9 @@ export function PurchaseInputs({ material: m, v, setV, compact = false }) {
               <option value="each">لل{buyUnit}</option>
             </select>
           </div>
-        </label>
+        </label>}
       </div>
-      {c.baseQty > 0 && !isNaN(c.total) && (
+      {!noPrice && c.baseQty > 0 && !isNaN(c.total) && (
         <div className="calc">
           هيدخل المخزن <b>{num(c.baseQty, 3)} {m.unit}</b> · الإجمالي <b>{money(c.total)}</b> · تكلفة ال{m.unit} <b>{money(c.unitCost)}</b>
         </div>

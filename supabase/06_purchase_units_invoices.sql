@@ -20,3 +20,6 @@ create policy "purchase invoices view" on public.purchase_invoices for select to
 grant select on public.purchase_invoices to authenticated;
 grant all on public.purchase_invoices to service_role;
 -- الدالة public.record_purchase_invoice(supplier, invoice_no, date, note, lines jsonb): شوف قاعدة البيانات
+
+-- تصحيح تكلفة الوحدة من شاشة تعديل الخامة: public.set_material_cost(material_id, unit_cost)
+-- (بيحتاج صلاحيتين: materials.edit و materials.cost)
