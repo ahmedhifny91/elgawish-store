@@ -73,3 +73,8 @@ create policy "profiles self update" on public.profiles
 drop policy if exists "customers team access" on public.customers;
 create policy "customers team access" on public.customers
   for all to authenticated using (true) with check (true);
+
+-- صلاحيات الوصول للمستخدمين المسجلين بس (مطلوبة لو "Grant API access" مش متعلّم)
+revoke all on public.profiles, public.customers from anon;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.customers to authenticated;
