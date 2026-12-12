@@ -7,6 +7,7 @@ import Users from './Users.jsx'
 import Materials from './Materials.jsx'
 import Products from './Products.jsx'
 import Purchases from './Purchases.jsx'
+import Orders from './Orders.jsx'
 
 const SECTIONS = [
   { id: 'home', label: 'الرئيسية', icon: '🏠', ready: true, perm: '*' },
@@ -14,7 +15,7 @@ const SECTIONS = [
   { id: 'materials', label: 'الخامات والمخزن', short: 'الخامات', icon: '🧵', ready: true, perm: 'materials.view' },
   { id: 'purchases', label: 'فواتير المشتريات', short: 'المشتريات', icon: '🧾', ready: true, perm: ['materials.edit', 'materials.cost'] },
   { id: 'products', label: 'المنتجات والتسعير', short: 'المنتجات', icon: '🏷️', ready: true, perm: 'materials.view' },
-  { id: 'orders', label: 'الأوردرات', icon: '📦', ready: false, perm: 'orders.view' },
+  { id: 'orders', label: 'الأوردرات', icon: '📦', ready: true, perm: 'orders.view' },
   { id: 'accounts', label: 'الحسابات', icon: '💰', ready: false, perm: 'accounts.view' },
   { id: 'users', label: 'المستخدمين', icon: '🔑', ready: true, perm: 'users.manage' },
 ]
@@ -22,6 +23,12 @@ const SECTIONS = [
 export default function Layout({ session }) {
   const [section, setSection] = useState('home')
   const [me, setMe] = useState(null)
+  const [newOrderKey, setNewOrderKey] = useState(0)
+  const [openNewOrder, setOpenNewOrder] = useState(false)
+  const go = to => {
+    if (to === 'new-order') { setOpenNewOrder(true); setNewOrderKey(k => k + 1); setSection('orders') }
+    else { setOpenNewOrder(false); setSection(to) }
+  }
 
   useEffect(() => {
     supabase.from('profiles').select('full_name, job_title, is_owner, permissions').eq('id', session.user.id).maybeSingle()
@@ -41,7 +48,7 @@ export default function Layout({ session }) {
         <img src="./logo.png" alt="الجاويش" className="logo-sm" />
         <nav>
           {visible.map(s => (
-            <button key={s.id} className={'nav-item' + (s.id === current?.id ? ' active' : '')} onClick={() => setSection(s.id)}>
+            <button key={s.id} className={'nav-item' + (s.id === current?.id ? ' active' : '')} onClick={() => go(s.id)}>
               <span className="nav-icon">{s.icon}</span>
               <span className="nav-label"><span className="full">{s.label}</span><span className="short">{s.short || s.label}</span></span>
               {!s.ready && <span className="soon">قريباً</span>}
@@ -65,9 +72,10 @@ export default function Layout({ session }) {
             <div className="big-icon">🔒</div>
             <p className="muted">لسه مفيش صلاحيات على حسابك. كلّم المالك يحددلك صلاحياتك.</p>
           </div>
-        ) : current.id === 'home' ? <Dashboard me={me} can={can} go={setSection} />
+        ) : current.id === 'home' ? <Dashboard me={me} can={can} go={go} />
           : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
           : current.id === 'customers' ? <Customers can={can} />
+          : current.id === 'orders' ? <Orders key={section + newOrderKey} can={can} openNew={newOrderKey > 0 && openNewOrder} />
           : current.id === 'materials' ? <Materials can={can} />
           : current.id === 'purchases' ? <Purchases can={can} />
           : current.id === 'products' ? <Products can={can} />

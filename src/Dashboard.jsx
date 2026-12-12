@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { money, num } from './utils'
+import { STATUS, remaining, isOverdue, shortDate } from './orderUtils'
 
 const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString() }
 
@@ -19,6 +20,21 @@ export default function Dashboard({ me, can, go }) {
       if (can('customers.view')) {
         jobs.push(supabase.from('customers').select('id', { count: 'exact', head: true }).then(r => { out.customers = r.count ?? 0 }))
         jobs.push(supabase.from('customers').select('id', { count: 'exact', head: true }).gte('created_at', monthStart()).then(r => { out.newCustomers = r.count ?? 0 }))
+      }
+      if (can('orders.view')) {
+        jobs.push(supabase.from('orders').select('id, customer_id, status, due_date, total, paid, delivery_method')
+          .not('status', 'in', '(delivered,cancelled)').order('due_date', { ascending: true, nullsFirst: false }).then(async r => {
+            out.orders = r.data || []
+            const ids = [...new Set(out.orders.map(o => o.customer_id).filter(Boolean))]
+            if (ids.length) {
+              const { data } = await supabase.from('customers').select('id, name').in('id', ids)
+              out.custNames = Object.fromEntries((data || []).map(c => [c.id, c.name]))
+            }
+          }))
+        jobs.push(supabase.from('orders').select('id', { count: 'exact', head: true }).gte('created_at', monthStart()).neq('status', 'cancelled').then(r => { out.monthOrders = r.count ?? 0 }))
+        jobs.push(supabase.from('payments').select('amount, kind').gte('paid_at', monthStart()).then(r => {
+          out.monthIn = (r.data || []).reduce((s, p) => s + (p.kind === 'refund' ? -1 : 1) * Number(p.amount), 0)
+        }))
       }
       if (can('materials.view')) {
         jobs.push(supabase.from('materials').select('id, name, unit, quantity, min_quantity, category').eq('active', true).then(r => { out.materials = r.data || [] }))
@@ -46,9 +62,18 @@ export default function Dashboard({ me, can, go }) {
   const monthPurchases = (d.invoices || []).filter(i => i.invoice_date?.slice(0, 7) === thisMonth)
   const monthPurchasesTotal = monthPurchases.reduce((s, i) => s + Number(i.total), 0)
 
+  const orders = d.orders || []
+  const overdue = orders.filter(isOverdue)
+  const toCollect = orders.reduce((s, o) => s + remaining(o), 0)
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)
+  const followUp = orders.filter(o => isOverdue(o) || o.status === 'ready' || (o.due_date && o.due_date <= soon))
+
   const tiles = [
     can('customers.view') && { icon: '👥', label: 'العملاء', value: num(d.customers, 0), sub: `+${num(d.newCustomers, 0)} الشهر ده`, to: 'customers' },
-    can('orders.view') && { icon: '📦', label: 'الأوردرات', value: '—', sub: 'هتشتغل في الخطوة الجاية', to: null, soon: true },
+    can('orders.view') && { icon: '📦', label: 'أوردرات شغّالة', value: num(orders.length, 0), sub: overdue.length ? `⏰ ${overdue.length} متأخر` : `${num(d.monthOrders, 0)} أوردر الشهر ده`, warn: overdue.length > 0, to: 'orders' },
+    can('orders.view') && { icon: '💵', label: 'فلوس هتتحصّل', value: money(toCollect), sub: 'باقي حساب الأوردرات', to: 'orders' },
+    can('accounts.view') && { icon: '📈', label: 'تحصيلات الشهر', value: money(d.monthIn || 0), sub: 'عرابين وباقي حساب', to: 'orders' },
     can('materials.view') && { icon: '🧵', label: 'الخامات', value: num(mats.length, 0), sub: low.length ? `⚠️ ${low.length} قربت تخلص` : '✓ المخزن تمام', warn: low.length > 0, to: 'materials' },
     can('materials.view') && { icon: '🏷️', label: 'المنتجات', value: num(d.products, 0), sub: 'منتج متسعّر', to: 'products' },
     can('materials.cost') && { icon: '💼', label: 'قيمة المخزن', value: money(stockValue), sub: 'بسعر التكلفة', to: 'materials' },
@@ -56,6 +81,7 @@ export default function Dashboard({ me, can, go }) {
   ].filter(Boolean)
 
   const actions = [
+    can('orders.edit') && { label: '+ أوردر جديد', to: 'new-order' },
     can('customers.edit') && { label: '+ عميل جديد', to: 'customers' },
     can('materials.edit') && { label: '+ فاتورة مشتريات', to: 'purchases' },
     can('materials.edit') && { label: '+ خامة', to: 'materials' },
@@ -114,9 +140,25 @@ export default function Dashboard({ me, can, go }) {
         )}
 
         {can('orders.view') && (
-          <section className="card panel soon-panel">
-            <div className="panel-head"><h3>📦 الأوردرات والإيرادات</h3></div>
-            <div className="panel-empty">هنا هيظهر: أوردرات النهارده، العرابين المستحقة، الأوردرات الجاهزة للتسليم، وإيرادات الشهر. جاية في الخطوة ٣.</div>
+          <section className="card panel">
+            <div className="panel-head"><h3>📦 أوردرات محتاجة متابعة</h3><button className="link" onClick={() => go('orders')}>كل الأوردرات ←</button></div>
+            {followUp.length === 0 ? <div className="panel-empty">✓ مفيش أوردرات متأخرة أو قربت</div> : (
+              <ul className="panel-list">
+                {followUp.slice(0, 7).map(o => (
+                  <li key={o.id}>
+                    <span className="order-no sm">#{o.id}</span>
+                    <div className="grow">
+                      <div className="bold">{d.custNames?.[o.customer_id] || 'بدون عميل'}</div>
+                      <div className="small">
+                        <span className={'status s-' + o.status} style={{ marginInlineStart: 0 }}>{STATUS[o.status].icon} {STATUS[o.status].label}</span>
+                        {o.due_date && <span className={isOverdue(o) ? 'neg bold' : 'muted'}> {isOverdue(o) ? '⏰ متأخر' : o.due_date === todayStr ? '📅 النهارده' : '📅 ' + shortDate(o.due_date)}</span>}
+                      </div>
+                    </div>
+                    {remaining(o) > 0 && <div className="small warn-inline">باقي {money(remaining(o))}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
       </div>

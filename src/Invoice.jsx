@@ -1,0 +1,128 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { supabase } from './supabase'
+import { money, num, dbError } from './utils'
+import { STATUS, PAY_KIND, remaining } from './orderUtils'
+
+const fmtDate = d => new Date(d + (d.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })
+
+export default function Invoice({ order: o, items, payments, customer, settings, canEditSettings, onClose, onSettings }) {
+  const [editing, setEditing] = useState(false)
+  const s = settings || {}
+  const rem = remaining(o)
+
+  return createPortal(
+    <div className="invoice-screen">
+      <div className="invoice-toolbar no-print">
+        <button className="btn ghost" onClick={onClose}>← رجوع</button>
+        <div className="grow muted small">من شاشة الطباعة اختار "Save as PDF" علشان تحفظها PDF وتبعتها.</div>
+        {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المحل</button>}
+        <button className="btn primary" onClick={() => window.print()}>🖨️ طباعة / PDF</button>
+      </div>
+
+      <div className="invoice-paper print-area">
+        <header className="inv-head">
+          <img src="./logo.png" alt="الجاويش" className="inv-logo" />
+          <div className="inv-store">
+            <div className="inv-store-name">{s.store_name || 'الجاويش هاند ميد ستور'}</div>
+            {s.address && <div>{s.address}</div>}
+            {s.phone && <div dir="ltr">{s.phone}</div>}
+            {s.social && <div>{s.social}</div>}
+          </div>
+        </header>
+
+        <div className="inv-title-row">
+          <div>
+            <div className="inv-title">فاتورة</div>
+            <div className="inv-no">رقم #{o.id}</div>
+          </div>
+          <div className="inv-meta">
+            <div><span>التاريخ</span><b>{fmtDate(o.order_date)}</b></div>
+            {o.due_date && <div><span>التسليم</span><b>{fmtDate(o.due_date)}</b></div>}
+            <div><span>الحالة</span><b>{STATUS[o.status].label}</b></div>
+          </div>
+        </div>
+
+        <div className="inv-customer">
+          <div className="inv-label">العميل</div>
+          <div className="bold">{customer?.name || '—'}</div>
+          {customer?.phone && <div dir="ltr" style={{ textAlign: 'right' }}>{customer.phone}</div>}
+          <div>{o.delivery_method === 'pickup' ? 'استلام من المحل' : (o.delivery_address || 'توصيل')}</div>
+        </div>
+
+        <table className="inv-table">
+          <thead><tr><th>#</th><th>الصنف</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <tbody>
+            {items.map((i, n) => (
+              <tr key={i.id}>
+                <td>{n + 1}</td>
+                <td>{i.description}{i.notes && <div className="inv-note">{i.notes}</div>}</td>
+                <td>{num(i.quantity)}</td>
+                <td>{money(i.unit_price)}</td>
+                <td>{money(i.line_total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="inv-bottom">
+          <div className="inv-pays">
+            {payments.length > 0 && <>
+              <div className="inv-label">الدفعات</div>
+              {payments.map(p => (
+                <div key={p.id} className="inv-pay">{PAY_KIND[p.kind]} · {p.method} · {fmtDate(p.paid_at.slice(0, 10))}: <b>{p.kind === 'refund' ? '-' : ''}{money(p.amount)}</b></div>
+              ))}
+            </>}
+            {o.notes && <><div className="inv-label" style={{ marginTop: 8 }}>ملاحظات</div><div className="inv-note">{o.notes}</div></>}
+          </div>
+          <div className="inv-totals">
+            <div><span>الأصناف</span><span>{money(o.subtotal)}</span></div>
+            {Number(o.delivery_fee) > 0 && <div><span>التوصيل</span><span>{money(o.delivery_fee)}</span></div>}
+            {Number(o.discount) > 0 && <div><span>الخصم</span><span>-{money(o.discount)}</span></div>}
+            <div className="inv-grand"><span>الإجمالي</span><span>{money(o.total)}</span></div>
+            <div><span>المدفوع</span><span>{money(o.paid)}</span></div>
+            <div className="inv-rem"><span>الباقي</span><span>{rem > 0 ? money(rem) : 'خالص ✓'}</span></div>
+          </div>
+        </div>
+
+        {s.invoice_footer && <footer className="inv-footer">{s.invoice_footer}</footer>}
+      </div>
+
+      {editing && <SettingsForm settings={s} onClose={() => setEditing(false)} onSaved={ns => { onSettings(ns); setEditing(false) }} />}
+    </div>,
+    document.body,
+  )
+}
+
+function SettingsForm({ settings, onClose, onSaved }) {
+  const [f, setF] = useState({
+    store_name: settings.store_name || '', phone: settings.phone || '', address: settings.address || '',
+    social: settings.social || '', invoice_footer: settings.invoice_footer || '',
+  })
+  const [error, setError] = useState('')
+  const set = k => e => setF({ ...f, [k]: e.target.value })
+  async function save(e) {
+    e.preventDefault()
+    const { data, error } = await supabase.from('store_settings').update(f).eq('id', 1).select().single()
+    if (error) setError(dbError(error)); else onSaved(data)
+  }
+  return (
+    <div className="overlay no-print" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+      <form className="modal form" onSubmit={save}>
+        <div className="modal-head"><h3>بيانات المحل في الفاتورة</h3><button type="button" className="icon-btn" onClick={onClose}>✕</button></div>
+        <label>اسم المحل<input value={f.store_name} onChange={set('store_name')} required /></label>
+        <div className="two even">
+          <label>التليفون / واتساب<input value={f.phone} onChange={set('phone')} dir="ltr" /></label>
+          <label>العنوان<input value={f.address} onChange={set('address')} /></label>
+        </div>
+        <label>انستجرام / فيسبوك<input value={f.social} onChange={set('social')} placeholder="@elgawish.store" dir="ltr" /></label>
+        <label>رسالة آخر الفاتورة<input value={f.invoice_footer} onChange={set('invoice_footer')} /></label>
+        {error && <div className="alert">{error}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
+          <button className="btn primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  )
+}
