@@ -180,3 +180,13 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   .nav-label .full { display: none; }
   .nav-label .short { display: inline; }
 }
+.picker { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap; font-weight: 600; }
+.tab.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.tab-count { font-size: .75rem; opacity: .75; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 220px; overflow-y: auto; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.chip:hover { border-color: var(--brand); }
+.chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.chip-unit { font-size: .72rem; color: var(--muted); }

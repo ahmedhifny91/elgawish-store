@@ -20,7 +20,7 @@ export default function Products({ can }) {
     const [p, r, m] = await Promise.all([
       supabase.from('products').select('*').order('name'),
       supabase.from('product_materials').select('*'),
-      supabase.from('materials').select('id, name, unit, quantity, purchase_unit, purchase_factor, active').order('name'),
+      supabase.from('materials').select('id, name, category, unit, quantity, purchase_unit, purchase_factor, active').order('name'),
     ])
     if (p.error) setError(dbError(p.error))
     setProducts(p.data || []); setRecipes(r.data || []); setMaterials(m.data || [])
@@ -112,7 +112,8 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
     sell_price: product?.sell_price ?? '', active: product?.active ?? true,
   })
   const [lines, setLines] = useState(recipe.map(r => ({ material_id: r.material_id, qty: String(Number(r.quantity)) })))
-  const [pick, setPick] = useState('')
+  const [tab, setTab] = useState('')
+  const [pickQ, setPickQ] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
@@ -125,10 +126,15 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
   const price = parseNum(f.sell_price) > 0 ? parseNum(f.sell_price) : suggested
   const profit = price - total
 
-  function addMaterial(name) {
-    const m = materials.find(x => x.name === name)
-    if (m && !used.has(m.id)) setLines([...lines, { material_id: m.id, qty: '' }])
-    setPick('')
+  const active = materials.filter(m => m.active)
+  const cats = [...new Set(active.map(m => m.category || 'بدون تصنيف'))].sort()
+  const curTab = cats.includes(tab) ? tab : (cats[0] || '')
+  const shown = pickQ.trim()
+    ? active.filter(m => m.name.includes(pickQ.trim()))
+    : active.filter(m => (m.category || 'بدون تصنيف') === curTab)
+  function toggleMaterial(m) {
+    if (used.has(m.id)) setLines(lines.filter(l => l.material_id !== m.id))
+    else setLines([...lines, { material_id: m.id, qty: '' }])
   }
 
   async function save(e) {
@@ -179,10 +185,26 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
             )
           })}
           {!readOnly && (
-            <div className="inline" style={{ marginTop: 6 }}>
-              <input value={pick} onChange={e => { setPick(e.target.value); if (materials.some(m => m.name === e.target.value)) addMaterial(e.target.value) }}
-                list="recipe-mats" placeholder="+ ضيف خامة (اكتب أو اختار)" />
-              <datalist id="recipe-mats">{materials.filter(m => m.active && !used.has(m.id)).map(m => <option key={m.id} value={m.name} />)}</datalist>
+            <div className="picker">
+              <input className="picker-search" value={pickQ} onChange={e => setPickQ(e.target.value)} placeholder="🔍 دوّر على خامة…" />
+              {!pickQ.trim() && (
+                <div className="tabs">
+                  {cats.map(c => (
+                    <button type="button" key={c} className={'tab' + (c === curTab ? ' on' : '')} onClick={() => setTab(c)}>
+                      {c} <span className="tab-count">{active.filter(m => (m.category || 'بدون تصنيف') === c).length}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="chips">
+                {shown.length === 0 && <span className="muted small">مفيش خامات هنا. ضيفها الأول من صفحة الخامات.</span>}
+                {shown.map(m => (
+                  <button type="button" key={m.id} className={'chip' + (used.has(m.id) ? ' on' : '')} onClick={() => toggleMaterial(m)}>
+                    {used.has(m.id) ? '✓ ' : '+ '}{m.name}
+                    <span className="chip-unit">{m.unit}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

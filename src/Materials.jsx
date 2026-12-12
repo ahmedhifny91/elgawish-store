@@ -161,6 +161,7 @@ function MaterialForm({ material, categories, onClose }) {
     has_pack: Boolean(material?.purchase_unit), purchase_unit: material?.purchase_unit || '', purchase_factor: material?.purchase_factor ?? '',
     min_quantity: material?.min_quantity ?? '', supplier: material?.supplier || '', notes: material?.notes || '',
     active: material?.active ?? true,
+    quantity: material ? String(Number(material.quantity)) : '',
   })
   const [opening, setOpening] = useState({ qty: '', price: '', mode: 'pack', priceMode: 'total' })
   const [error, setError] = useState('')
@@ -184,6 +185,10 @@ function MaterialForm({ material, categories, onClose }) {
       err = r.error; id = r.data?.id
     } else {
       err = (await supabase.from('materials').update(payload).eq('id', id)).error
+      const newQty = parseNum(f.quantity)
+      if (!err && !isNaN(newQty) && newQty !== Number(material.quantity)) {
+        err = (await supabase.rpc('record_adjust', { p_material: id, p_new_qty: newQty, p_note: 'تعديل الكمية' })).error
+      }
     }
     if (!err && isNew && open.baseQty > 0) {
       err = (await supabase.rpc('record_purchase', {
@@ -210,6 +215,16 @@ function MaterialForm({ material, categories, onClose }) {
           </label>
         </div>
         <UnitFields f={f} setF={setF} />
+        {!isNew && (
+          <div className="sub-box">
+            <label>الكمية الموجودة عندك دلوقتي ({f.unit})
+              <input value={f.quantity} onChange={set('quantity')} inputMode="decimal" />
+            </label>
+            {!isNaN(parseNum(f.quantity)) && parseNum(f.quantity) !== Number(material.quantity) && (
+              <div className="muted small">هتتسجل كحركة جرد: {parseNum(f.quantity) > Number(material.quantity) ? '+' : ''}{num(parseNum(f.quantity) - Number(material.quantity), 3)} {f.unit}. لو دي كمية اشتريتها جديد استخدم "+ شراء" علشان التكلفة تتحسب صح.</div>
+            )}
+          </div>
+        )}
         <div className="two even">
           <label>نبّهني لما الكمية توصل لـ ({f.unit})<input value={f.min_quantity} onChange={set('min_quantity')} inputMode="decimal" placeholder="0" /></label>
           <label>المورد<input value={f.supplier} onChange={set('supplier')} /></label>
