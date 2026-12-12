@@ -318,11 +318,19 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   .inv-meta div { min-width: 0; }
 }
 @media print {
-  @page { size: A4; margin: 12mm; }
-  body > #root { display: none !important; }
+  @page { size: A4 portrait; margin: 0; }
+  html, body { height: auto !important; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
+  body > *:not(.invoice-screen) { display: none !important; }
   .no-print { display: none !important; }
-  .invoice-screen { position: static; background: #fff; padding: 0; overflow: visible; }
-  .invoice-paper { box-shadow: none; max-width: none; padding: 0; border-radius: 0; }
+  .invoice-screen { position: static !important; inset: auto; background: #fff; padding: 0 !important; margin: 0; overflow: visible !important; }
+  .invoice-paper {
+    width: 210mm; min-height: 296mm; max-width: none; margin: 0 auto;
+    padding: 14mm 15mm 12mm; box-sizing: border-box;
+    box-shadow: none; border-radius: 0; font-size: 12.5px;
+  }
+  .inv-table tr, .inv-bottom, .inv-footer { break-inside: avoid; page-break-inside: avoid; }
+  .inv-table thead { display: table-header-group; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
 }
 .order-no.sm { min-width: 54px; padding: 4px 6px; font-size: .85rem; }
