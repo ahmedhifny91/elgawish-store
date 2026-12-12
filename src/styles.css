@@ -332,5 +332,4 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
   .inv-table thead { display: table-header-group; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
-}
 .order-no.sm { min-width: 54px; padding: 4px 6px; font-size: .85rem; }
