@@ -170,6 +170,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
 
           <div className="bold" style={{ margin: '10px 0 6px' }}>الخامات اللي بتدخل في القطعة الواحدة</div>
           {lines.length === 0 && <div className="muted small">لسه مفيش خامات. اختار من تحت.</div>}
+          {lines.length > 0 && !readOnly && <div className="muted small">ينفع تكتب الكمية ككسر: مثلاً استيكر من ورقة فيها ١٥ يبقى <b dir="ltr">1/15</b> ورقة.</div>}
           {lines.map(l => {
             const m = matById[l.material_id]
             const lineCost = (parseNum(l.qty) || 0) * (costs[l.material_id] || 0)
@@ -177,7 +178,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
               <div key={l.material_id} className="recipe-line">
                 <span className="grow">{m?.name}</span>
                 <input value={l.qty} onChange={e => setLines(lines.map(x => x.material_id === l.material_id ? { ...x, qty: e.target.value } : x))}
-                  inputMode="decimal" placeholder="الكمية" className="qty" required />
+                  placeholder="الكمية" className="qty" required title="ينفع تكتب كسر زي 1/15" />
                 <span className="unit-tag">{m?.unit}</span>
                 {canCost && <span className="muted small line-cost">{money(lineCost)}</span>}
                 {!readOnly && <button type="button" className="icon-btn" onClick={() => setLines(lines.filter(x => x.material_id !== l.material_id))}>✕</button>}

@@ -48,7 +48,14 @@ export function parseCustomerLines(text) {
 // يقرا رقم مكتوب بالعربي أو الإنجليزي (١٢٫٥ أو 12.5 أو 12,5)
 export function parseNum(v) {
   if (v === null || v === undefined || v === '') return NaN
-  const s = String(v)
+  const raw = String(v).replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d)).replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
+  // كسور: 1/15 = جزء من ١٥
+  const frac = raw.replace(/\s/g, '').match(/^(\d+(?:[.٫]\d+)?)\/(\d+(?:[.٫]\d+)?)$/)
+  if (frac) {
+    const d = Number(frac[2].replace('٫', '.'))
+    return d ? Number(frac[1].replace('٫', '.')) / d : NaN
+  }
+  const s = raw
     .replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d))
     .replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
     .replace(/[٫,]/g, '.')
