@@ -112,3 +112,16 @@ textarea { resize: vertical; }
 .badge.gray { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
 .dimmed { opacity: .6; }
 select { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; width: 100%; font-weight: 400; }
+.badge.soft { background: var(--brand-soft); color: var(--brand); }
+.modal.wide { width: min(760px, 100%); }
+.two.even { grid-template-columns: 1fr 1fr; }
+.two.even label { gap: 6px; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-bottom: 6px; }
+.perm-group { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px 10px; margin: 0; }
+.perm-group:disabled { opacity: .6; }
+.perm-group legend { padding: 0 6px; }
+.link { background: none; border: 0; color: var(--brand); font-weight: 700; cursor: pointer; padding: 0; }
+.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; padding: 4px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--brand); flex-shrink: 0; }
+.check.disabled { opacity: .45; }
+@media (max-width: 760px) { .two.even { grid-template-columns: 1fr; } }

@@ -11,7 +11,7 @@ function friendlyError(error) {
   return 'حصلت مشكلة: ' + error.message
 }
 
-export default function Customers() {
+export default function Customers({ can = () => true }) {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -67,9 +67,9 @@ export default function Customers() {
           <div className="muted">{rows.length} عميل</div>
         </div>
         <div className="actions">
-          <button className="btn ghost" onClick={() => setImporting(true)}>إضافة مجموعة</button>
-          <button className="btn ghost" onClick={exportCsv} disabled={!rows.length}>تصدير Excel</button>
-          <button className="btn primary" onClick={() => setEditing({ ...EMPTY })}>+ عميل جديد</button>
+          {can('customers.edit') && <button className="btn ghost" onClick={() => setImporting(true)}>إضافة مجموعة</button>}
+          {can('customers.export') && <button className="btn ghost" onClick={exportCsv} disabled={!rows.length}>تصدير Excel</button>}
+          {can('customers.edit') && <button className="btn primary" onClick={() => setEditing({ ...EMPTY })}>+ عميل جديد</button>}
         </div>
       </div>
 
@@ -98,8 +98,8 @@ export default function Customers() {
               <div className="row-actions">
                 <a className="icon-btn" href={`tel:${c.phone}`} title="اتصال">📞</a>
                 <a className="icon-btn" href={whatsappLink(c.phone)} target="_blank" rel="noreferrer" title="واتساب">💬</a>
-                <button className="icon-btn" onClick={() => setEditing(c)} title="تعديل">✏️</button>
-                <button className="icon-btn" onClick={() => setDeleting(c)} title="حذف">🗑️</button>
+                {can('customers.edit') && <button className="icon-btn" onClick={() => setEditing(c)} title="تعديل">✏️</button>}
+                {can('customers.delete') && <button className="icon-btn" onClick={() => setDeleting(c)} title="حذف">🗑️</button>}
               </div>
             </div>
           ))}

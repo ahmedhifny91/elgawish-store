@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, LOGIN_DOMAIN } from './supabase'
 import { Modal } from './Modal.jsx'
 import { formatDate } from './utils'
+import { PERMISSION_GROUPS, PRESETS, ALL_PERMS } from './permissions'
 
 async function call(action, payload = {}) {
   const { data, error } = await supabase.functions.invoke('admin-users', { body: { action, ...payload } })
@@ -16,18 +17,17 @@ async function call(action, payload = {}) {
 
 const displayLogin = email => email?.endsWith('@' + LOGIN_DOMAIN) ? email.split('@')[0] : email
 
-export default function Users({ myId }) {
+export default function Users({ myId, amOwner, myPerms }) {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(null) // 'new' | user
   const [pwFor, setPwFor] = useState(null)
   const [deleting, setDeleting] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
-    try { setUsers((await call('list')).users) }
-    catch (e) { setError(e.message.includes('Failed to send') ? 'خدمة المستخدمين لسه مش متفعّلة في Supabase (Edge Function admin-users).' : e.message) }
+    try { setUsers((await call('list')).users) } catch (e) { setError(e.message) }
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
@@ -36,11 +36,13 @@ export default function Users({ myId }) {
     try { await call(action, payload); load() } catch (e) { setError(e.message) }
   }
 
+  const canTouch = u => !u.is_owner || amOwner
+
   return (
     <div>
       <div className="page-head">
-        <div><h1>المستخدمين</h1><div className="muted">مين يقدر يدخل على السيستم</div></div>
-        <div className="actions"><button className="btn primary" onClick={() => setAdding(true)}>+ مستخدم جديد</button></div>
+        <div><h1>المستخدمين والصلاحيات</h1><div className="muted">مين يدخل السيستم، ومسماه، ويقدر يشوف ويعمل إيه</div></div>
+        <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ مستخدم جديد</button></div>
       </div>
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
       {loading ? <div className="spinner" /> : (
@@ -51,33 +53,37 @@ export default function Users({ myId }) {
               <div className="grow">
                 <div className="bold">
                   {u.full_name || displayLogin(u.email)}
-                  {u.role === 'admin' && <span className="badge">أدمن</span>}
+                  <span className={'badge' + (u.is_owner ? '' : ' soft')}>{u.is_owner ? '👑 المالك' : u.job_title || 'بدون مسمى'}</span>
                   {u.banned && <span className="badge gray">موقوف</span>}
                   {u.id === myId && <span className="badge gray">أنت</span>}
                 </div>
                 <div className="muted small" dir="ltr" style={{ textAlign: 'right' }}>{displayLogin(u.email)}</div>
-                <div className="muted small">آخر دخول: {u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'لسه مدخلش'}</div>
+                <div className="muted small">
+                  {u.is_owner ? 'كل الصلاحيات' : `${u.permissions.length} من ${ALL_PERMS.length} صلاحية`}
+                  {' · '}آخر دخول: {u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'لسه مدخلش'}
+                </div>
               </div>
-              <div className="row-actions">
-                <button className="btn ghost small" onClick={() => setPwFor(u)}>تغيير الباسورد</button>
-                {u.id !== myId && <>
-                  <button className="btn ghost small" onClick={() => act('update', { id: u.id, role: u.role === 'admin' ? 'staff' : 'admin' })}>
-                    {u.role === 'admin' ? 'شيل الأدمن' : 'خليه أدمن'}
-                  </button>
-                  <button className="btn ghost small" onClick={() => act('set_banned', { id: u.id, banned: !u.banned })}>{u.banned ? 'تفعيل' : 'إيقاف'}</button>
-                  <button className="icon-btn" onClick={() => setDeleting(u)} title="حذف">🗑️</button>
-                </>}
-              </div>
+              {canTouch(u) && (
+                <div className="row-actions">
+                  <button className="btn ghost small" onClick={() => setEditing(u)}>{u.is_owner ? 'تعديل الاسم' : 'الصلاحيات'}</button>
+                  <button className="btn ghost small" onClick={() => setPwFor(u)}>الباسورد</button>
+                  {!u.is_owner && u.id !== myId && <>
+                    <button className="btn ghost small" onClick={() => act('set_banned', { id: u.id, banned: !u.banned })}>{u.banned ? 'تفعيل' : 'إيقاف'}</button>
+                    <button className="icon-btn" onClick={() => setDeleting(u)} title="حذف">🗑️</button>
+                  </>}
+                </div>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      {adding && <AddUser onClose={() => setAdding(false)} onDone={() => { setAdding(false); load() }} />}
+      {editing && <UserForm user={editing === 'new' ? null : editing} myId={myId} myPerms={myPerms}
+        onClose={() => setEditing(null)} onDone={() => { setEditing(null); load() }} />}
       {pwFor && <SetPassword user={pwFor} onClose={() => setPwFor(null)} />}
       {deleting && (
         <Modal title="حذف مستخدم" onClose={() => setDeleting(null)}>
-          <p>متأكد إنك عاوز تحذف <b>{deleting.full_name || displayLogin(deleting.email)}</b>؟ مش هيقدر يدخل تاني. (لو عاوز توقفه مؤقتاً استخدم "إيقاف".)</p>
+          <p>متأكد إنك عاوز تحذف <b>{deleting.full_name || displayLogin(deleting.email)}</b>؟ مش هيقدر يدخل تاني. لو عاوز توقفه مؤقتاً استخدم "إيقاف".</p>
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setDeleting(null)}>إلغاء</button>
             <button className="btn danger" onClick={() => { act('delete', { id: deleting.id }); setDeleting(null) }}>حذف</button>
@@ -88,37 +94,96 @@ export default function Users({ myId }) {
   )
 }
 
-function AddUser({ onClose, onDone }) {
-  const [f, setF] = useState({ full_name: '', username: '', password: '', role: 'staff' })
+function UserForm({ user, myId, myPerms, onClose, onDone }) {
+  const isNew = !user
+  const isOwner = user?.is_owner
+  const isSelf = user?.id === myId
+  const presetTitles = PRESETS.map(p => p.title)
+  const [f, setF] = useState({
+    full_name: user?.full_name || '',
+    username: '',
+    password: '',
+    job_title: user?.job_title || 'موظف',
+    permissions: user?.permissions || PRESETS.find(p => p.title === 'موظف').perms,
+  })
+  const [customTitle, setCustomTitle] = useState(user && !presetTitles.includes(user.job_title) && !isOwner)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const set = k => e => setF({ ...f, [k]: e.target.value })
+  const permsLocked = isOwner || isSelf
+
+  function pickTitle(title) {
+    if (title === '__custom') { setCustomTitle(true); setF({ ...f, job_title: '' }); return }
+    setCustomTitle(false)
+    const preset = PRESETS.find(p => p.title === title)
+    setF({ ...f, job_title: title, permissions: preset.perms.filter(p => myPerms.includes(p)) })
+  }
+  const toggle = k => setF({ ...f, permissions: f.permissions.includes(k) ? f.permissions.filter(p => p !== k) : [...f.permissions, k] })
+  const toggleGroup = g => {
+    const keys = g.items.map(([k]) => k).filter(k => myPerms.includes(k))
+    const allOn = keys.every(k => f.permissions.includes(k))
+    setF({ ...f, permissions: allOn ? f.permissions.filter(p => !keys.includes(p)) : [...new Set([...f.permissions, ...keys])] })
+  }
 
   async function save(e) {
     e.preventDefault(); setBusy(true); setError('')
-    try { await call('create', f); onDone() } catch (err) { setError(err.message) }
+    try {
+      if (isNew) await call('create', f)
+      else await call('update', { id: user.id, full_name: f.full_name, ...(permsLocked ? {} : { job_title: f.job_title, permissions: f.permissions }) })
+      onDone()
+    } catch (err) { setError(err.message) }
     setBusy(false)
   }
 
   return (
-    <Modal title="مستخدم جديد" onClose={onClose}>
+    <Modal title={isNew ? 'مستخدم جديد' : `تعديل: ${user.full_name || displayLogin(user.email)}`} onClose={onClose} wide>
       <form className="form" onSubmit={save}>
-        <label>الاسم اللي هيظهر<input value={f.full_name} onChange={set('full_name')} placeholder="نورهان" autoFocus /></label>
-        <label>اسم المستخدم (للدخول) *
-          <input value={f.username} onChange={e => setF({ ...f, username: e.target.value.replace(/\s/g, '').toLowerCase() })} dir="ltr" required placeholder="nourhan" />
-          <span className="muted small">حروف إنجليزي أو أرقام، من غير مسافات</span>
-        </label>
-        <label>كلمة السر *<input value={f.password} onChange={set('password')} dir="ltr" required minLength={6} /></label>
-        <label>الصلاحية
-          <select value={f.role} onChange={set('role')}>
-            <option value="staff">مستخدم عادي</option>
-            <option value="admin">أدمن (يقدر يضيف مستخدمين)</option>
-          </select>
-        </label>
+        <div className="two even">
+          <label>الاسم اللي هيظهر<input value={f.full_name} onChange={e => setF({ ...f, full_name: e.target.value })} placeholder="نورهان" autoFocus /></label>
+          {!isOwner && (
+            <label>المسمى الوظيفي
+              {permsLocked ? <input value={f.job_title} disabled /> : (
+                <select value={customTitle ? '__custom' : f.job_title} onChange={e => pickTitle(e.target.value)}>
+                  {presetTitles.map(t => <option key={t} value={t}>{t}</option>)}
+                  <option value="__custom">مسمى تاني…</option>
+                </select>
+              )}
+              {customTitle && !permsLocked && <input value={f.job_title} onChange={e => setF({ ...f, job_title: e.target.value })} placeholder="مثلاً: مسؤول التوصيل" required />}
+            </label>
+          )}
+        </div>
+        {isNew && (
+          <div className="two even">
+            <label>اسم المستخدم (للدخول) *
+              <input value={f.username} onChange={e => setF({ ...f, username: e.target.value.replace(/\s/g, '').toLowerCase() })} dir="ltr" required placeholder="nourhan" />
+            </label>
+            <label>كلمة السر *<input value={f.password} onChange={e => setF({ ...f, password: e.target.value })} dir="ltr" required minLength={6} /></label>
+          </div>
+        )}
+
+        {!isOwner && (
+          <div>
+            <div className="bold" style={{ marginBottom: 6 }}>الصلاحيات</div>
+            {permsLocked && <div className="muted small">مينفعش تعدّل صلاحياتك بنفسك.</div>}
+            <div className="perm-grid">
+              {PERMISSION_GROUPS.map(g => (
+                <fieldset key={g.title} className="perm-group" disabled={permsLocked}>
+                  <legend><button type="button" className="link" onClick={() => toggleGroup(g)}>{g.title}</button></legend>
+                  {g.items.map(([k, label]) => (
+                    <label key={k} className={'check' + (myPerms.includes(k) ? '' : ' disabled')}>
+                      <input type="checkbox" checked={f.permissions.includes(k)} onChange={() => toggle(k)} disabled={!myPerms.includes(k)} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+            {!permsLocked && <div className="muted small">اختيار المسمى بيحط صلاحيات مقترحة، وتقدر تعلّم أو تشيل أي صلاحية بعدها. دوس على اسم القسم لتحديده كله.</div>}
+          </div>
+        )}
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'جاري الإضافة…' : 'إضافة'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'جاري الحفظ…' : isNew ? 'إضافة' : 'حفظ'}</button>
         </div>
       </form>
     </Modal>
@@ -134,7 +199,7 @@ function SetPassword({ user, onClose }) {
     try { await call('set_password', { id: user.id, password }); setMsg('اتغيرت كلمة السر') } catch (err) { setError(err.message) }
   }
   return (
-    <Modal title={`تغيير كلمة السر: ${user.full_name || displayLogin(user.email)}`} onClose={onClose}>
+    <Modal title={`كلمة سر جديدة: ${user.full_name || displayLogin(user.email)}`} onClose={onClose}>
       <form className="form" onSubmit={save}>
         <label>كلمة السر الجديدة<input value={password} onChange={e => setPassword(e.target.value)} dir="ltr" minLength={6} required autoFocus /></label>
         {error && <div className="alert">{error}</div>}

@@ -1,8 +1,16 @@
-// Edge Function: إدارة المستخدمين (للأدمن بس)
-// بتستخدم مفتاح service_role الموجود تلقائياً جوه Supabase، ومش بيوصل للمتصفح أبداً.
+// Edge Function: إدارة المستخدمين والصلاحيات
+// المالك عنده كل الصلاحيات. أي مستخدم عنده صلاحية users.manage يقدر يدير الموظفين، بس مايقدرش يلمس المالك
+// ولا يدّي صلاحية هو نفسه معندوش.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const LOGIN_DOMAIN = 'elgawish.app'
+const ALL_PERMS = [
+  'customers.view', 'customers.edit', 'customers.delete', 'customers.export',
+  'materials.view', 'materials.edit', 'materials.cost',
+  'orders.view', 'orders.edit', 'orders.delete', 'payments.record', 'invoices.print',
+  'accounts.view', 'expenses.edit',
+  'users.manage',
+]
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -19,12 +27,17 @@ Deno.serve(async (req) => {
   try { serviceKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || serviceKey } catch { /* legacy */ }
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } })
 
-  // التأكد إن اللي بيطلب مسجل دخول وأدمن
   const token = (req.headers.get('Authorization') || '').replace('Bearer ', '')
   const { data: who, error: whoErr } = await admin.auth.getUser(token)
   if (whoErr || !who.user) return json({ error: 'لازم تسجل دخول' }, 401)
-  const { data: me } = await admin.from('profiles').select('role').eq('id', who.user.id).maybeSingle()
-  if (me?.role !== 'admin') return json({ error: 'الصفحة دي للأدمن بس' }, 403)
+  const { data: me } = await admin.from('profiles').select('is_owner, permissions').eq('id', who.user.id).maybeSingle()
+  const iAmOwner = Boolean(me?.is_owner)
+  const myPerms: string[] = iAmOwner ? ALL_PERMS : (me?.permissions || [])
+  if (!myPerms.includes('users.manage')) return json({ error: 'الصفحة دي للمالك أو لمن عنده صلاحية إدارة المستخدمين' }, 403)
+
+  // صلاحيات مسموح أديها: المالك أي حاجة، غيره اللي عنده بس
+  const cleanPerms = (list: unknown) =>
+    [...new Set((Array.isArray(list) ? list : []).map(String))].filter((p) => ALL_PERMS.includes(p) && myPerms.includes(p))
 
   const body = await req.json().catch(() => ({}))
   const { action } = body
@@ -33,18 +46,23 @@ Deno.serve(async (req) => {
     if (action === 'list') {
       const { data, error } = await admin.auth.admin.listUsers({ perPage: 200 })
       if (error) throw error
-      const { data: profiles } = await admin.from('profiles').select('id, full_name, role')
+      const { data: profiles } = await admin.from('profiles').select('id, full_name, job_title, permissions, is_owner')
       const byId = new Map((profiles || []).map((p) => [p.id, p]))
       return json({
-        users: data.users.map((u) => ({
-          id: u.id,
-          email: u.email,
-          full_name: byId.get(u.id)?.full_name || '',
-          role: byId.get(u.id)?.role || 'staff',
-          banned: Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
-          last_sign_in_at: u.last_sign_in_at,
-          created_at: u.created_at,
-        })),
+        users: data.users.map((u) => {
+          const p = byId.get(u.id)
+          return {
+            id: u.id,
+            email: u.email,
+            full_name: p?.full_name || '',
+            job_title: p?.job_title || '',
+            permissions: p?.is_owner ? ALL_PERMS : (p?.permissions || []),
+            is_owner: Boolean(p?.is_owner),
+            banned: Boolean(u.banned_until && new Date(u.banned_until) > new Date()),
+            last_sign_in_at: u.last_sign_in_at,
+            created_at: u.created_at,
+          }
+        }).sort((a, b) => Number(b.is_owner) - Number(a.is_owner) || a.created_at.localeCompare(b.created_at)),
       })
     }
 
@@ -62,13 +80,20 @@ Deno.serve(async (req) => {
         if (/already|registered|exists/i.test(error.message)) return json({ error: 'اسم المستخدم ده موجود قبل كده' }, 400)
         throw error
       }
-      await admin.from('profiles').upsert({ id: data.user.id, full_name, role: body.role === 'admin' ? 'admin' : 'staff' })
+      const { error: pErr } = await admin.from('profiles').upsert({
+        id: data.user.id, full_name,
+        job_title: String(body.job_title || 'موظف').trim(),
+        permissions: cleanPerms(body.permissions),
+      })
+      if (pErr) throw pErr
       return json({ ok: true })
     }
 
     const id = String(body.id || '')
     if (!id) return json({ error: 'مستخدم غير معروف' }, 400)
+    const { data: target } = await admin.from('profiles').select('is_owner').eq('id', id).maybeSingle()
     const isSelf = id === who.user.id
+    if (target?.is_owner && !iAmOwner) return json({ error: 'محدش يقدر يعدّل حساب المالك غيره' }, 403)
 
     if (action === 'set_password') {
       if (String(body.password || '').length < 6) return json({ error: 'كلمة السر لازم ٦ حروف على الأقل' }, 400)
@@ -78,27 +103,24 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'update') {
-      const patch: Record<string, string> = {}
+      const patch: Record<string, unknown> = {}
       if (typeof body.full_name === 'string') patch.full_name = body.full_name.trim()
-      if (body.role === 'admin' || body.role === 'staff') {
-        if (isSelf && body.role !== 'admin') return json({ error: 'مينفعش تشيل صلاحية الأدمن من نفسك' }, 400)
-        patch.role = body.role
+      if (typeof body.job_title === 'string' && !target?.is_owner) patch.job_title = body.job_title.trim()
+      if (Array.isArray(body.permissions) && !target?.is_owner) {
+        if (isSelf) return json({ error: 'مينفعش تعدّل صلاحياتك بنفسك' }, 400)
+        patch.permissions = cleanPerms(body.permissions)
       }
       const { error } = await admin.from('profiles').update(patch).eq('id', id)
       if (error) throw error
       return json({ ok: true })
     }
 
-    if (action === 'set_banned') {
-      if (isSelf) return json({ error: 'مينفعش توقف حسابك أنت' }, 400)
-      const { error } = await admin.auth.admin.updateUserById(id, { ban_duration: body.banned ? '876000h' : 'none' })
-      if (error) throw error
-      return json({ ok: true })
-    }
-
-    if (action === 'delete') {
-      if (isSelf) return json({ error: 'مينفعش تحذف حسابك أنت' }, 400)
-      const { error } = await admin.auth.admin.deleteUser(id)
+    if (action === 'set_banned' || action === 'delete') {
+      if (isSelf) return json({ error: 'مينفعش تعمل كده لحسابك أنت' }, 400)
+      if (target?.is_owner) return json({ error: 'مينفعش توقف أو تحذف المالك' }, 400)
+      const { error } = action === 'delete'
+        ? await admin.auth.admin.deleteUser(id)
+        : await admin.auth.admin.updateUserById(id, { ban_duration: body.banned ? '876000h' : 'none' })
       if (error) throw error
       return json({ ok: true })
     }
