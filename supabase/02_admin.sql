@@ -13,3 +13,6 @@ where u.id = p.id and u.email not like '%@elgawish.app';
 
 select u.email, p.full_name, p.role
 from public.profiles p join auth.users u on u.id = p.id;
+
+-- صلاحية لخدمة إدارة المستخدمين (Edge Function)
+grant all on public.profiles, public.customers to service_role;

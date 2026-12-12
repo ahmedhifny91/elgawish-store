@@ -78,3 +78,4 @@ create policy "customers team access" on public.customers
 revoke all on public.profiles, public.customers from anon;
 grant select, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.customers to authenticated;
+grant all on public.profiles, public.customers to service_role;
