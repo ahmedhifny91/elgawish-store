@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react'
+import { supabase, isConfigured } from './supabase'
+import Login from './Login.jsx'
+import Layout from './Layout.jsx'
+
+export default function App() {
+  const [session, setSession] = useState(undefined)
+
+  useEffect(() => {
+    if (!isConfigured) return
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  if (!isConfigured) {
+    return (
+      <div className="center-page">
+        <div className="card narrow">
+          <img src="./logo.png" alt="الجاويش" className="logo-lg" />
+          <h2>التطبيق محتاج ربط بـ Supabase</h2>
+          <p className="muted">ضيف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY زي ما هو مكتوب في ملف README.</p>
+        </div>
+      </div>
+    )
+  }
+  if (session === undefined) return <div className="center-page"><div className="spinner" /></div>
+  if (!session) return <Login />
+  return <Layout session={session} />
+}
