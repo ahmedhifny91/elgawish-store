@@ -107,3 +107,8 @@ textarea { resize: vertical; }
   .row-actions { width: 100%; justify-content: flex-end; }
   .two { grid-template-columns: 1fr; }
 }
+
+.badge { font-size: .72rem; background: var(--brand); color: #fff; border-radius: 6px; padding: 1px 8px; margin-inline-start: 6px; font-weight: 600; vertical-align: middle; }
+.badge.gray { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+.dimmed { opacity: .6; }
+select { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; width: 100%; font-weight: 400; }
