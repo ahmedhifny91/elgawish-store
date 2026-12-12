@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { ALL_PERMS } from './permissions'
 import Customers from './Customers.jsx'
+import Dashboard from './Dashboard.jsx'
 import Users from './Users.jsx'
 import Materials from './Materials.jsx'
 import Products from './Products.jsx'
 import Purchases from './Purchases.jsx'
 
 const SECTIONS = [
+  { id: 'home', label: 'الرئيسية', icon: '🏠', ready: true, perm: '*' },
   { id: 'customers', label: 'العملاء', icon: '👥', ready: true, perm: 'customers.view' },
   { id: 'materials', label: 'الخامات والمخزن', short: 'الخامات', icon: '🧵', ready: true, perm: 'materials.view' },
   { id: 'purchases', label: 'فواتير المشتريات', short: 'المشتريات', icon: '🧾', ready: true, perm: ['materials.edit', 'materials.cost'] },
@@ -18,7 +20,7 @@ const SECTIONS = [
 ]
 
 export default function Layout({ session }) {
-  const [section, setSection] = useState('customers')
+  const [section, setSection] = useState('home')
   const [me, setMe] = useState(null)
 
   useEffect(() => {
@@ -30,7 +32,7 @@ export default function Layout({ session }) {
 
   const perms = me.is_owner ? ALL_PERMS : me.permissions || []
   const can = p => perms.includes(p)
-  const visible = SECTIONS.filter(s => [].concat(s.perm).some(can))
+  const visible = SECTIONS.filter(s => s.perm === '*' || [].concat(s.perm).some(can))
   const current = visible.find(s => s.id === section) || visible[0]
 
   return (
@@ -63,7 +65,8 @@ export default function Layout({ session }) {
             <div className="big-icon">🔒</div>
             <p className="muted">لسه مفيش صلاحيات على حسابك. كلّم المالك يحددلك صلاحياتك.</p>
           </div>
-        ) : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
+        ) : current.id === 'home' ? <Dashboard me={me} can={can} go={setSection} />
+          : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
           : current.id === 'customers' ? <Customers can={can} />
           : current.id === 'materials' ? <Materials can={can} />
           : current.id === 'purchases' ? <Purchases can={can} />
