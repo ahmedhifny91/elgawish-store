@@ -123,29 +123,44 @@ export function packLabel(m) {
   return m.purchase_unit && m.purchase_factor ? `${m.purchase_unit} = ${num(m.purchase_factor, 3)} ${m.unit}` : ''
 }
 
-// اقتراحات تلقائية لوحدة الشراء
-const PACK_HINTS = { 'جرام': ['كيلو', 1000], 'مل': ['لتر', 1000], 'سم': ['متر', 100], 'قطعة': ['كيس', 100] }
+export const USE_UNITS = ['قطعة', 'جرام', 'سم', 'مل', 'ورقة', 'متر', 'كيلو', 'لتر']
+export const PACK_UNITS = ['كيس', 'علبة', 'لفة', 'باكو', 'كيلو', 'لتر', 'متر', 'دستة', 'كرتونة', 'ورقة']
+// كام وحدة استخدام في العبوة (لما يكون معروف)
+const KNOWN_FACTOR = { 'جرام|كيلو': 1000, 'مل|لتر': 1000, 'سم|متر': 100, 'قطعة|دستة': 12 }
+
+function UnitPicker({ options, value, onChange }) {
+  const custom = value && !options.includes(value)
+  const [typing, setTyping] = useState(custom)
+  return (
+    <div className="chips unit-chips">
+      {options.map(u => (
+        <button type="button" key={u} className={'chip' + (!typing && value === u ? ' on' : '')} onClick={() => { setTyping(false); onChange(u) }}>{u}</button>
+      ))}
+      <button type="button" className={'chip' + (typing ? ' on' : '')} onClick={() => { setTyping(true); onChange('') }}>أخرى…</button>
+      {typing && <input className="chip-input" value={value} onChange={e => onChange(e.target.value)} placeholder="اكتب الوحدة" autoFocus required />}
+    </div>
+  )
+}
 
 export function UnitFields({ f, setF }) {
-  const hint = PACK_HINTS[f.unit]
+  const setPack = pu => setF({ ...f, purchase_unit: pu, purchase_factor: KNOWN_FACTOR[`${f.unit}|${pu}`] ?? f.purchase_factor })
   return (
     <div className="sub-box">
-      <div className="two even">
-        <label>بتستخدمها بالـ (وحدة الاستخدام) *
-          <input value={f.unit} onChange={e => setF({ ...f, unit: e.target.value })} list="mat-units" required placeholder="قطعة، جرام…" />
-          <datalist id="mat-units">{UNITS.map(u => <option key={u} value={u} />)}</datalist>
-        </label>
-        <label className="check" style={{ alignSelf: 'end' }}>
-          <input type="checkbox" checked={f.has_pack} onChange={e => setF({ ...f, has_pack: e.target.checked,
-            purchase_unit: f.purchase_unit || hint?.[0] || '', purchase_factor: f.purchase_factor || hint?.[1] || '' })} />
-          <span>بنشتريها بعبوة مختلفة (كيس، كيلو، علبة…)</span>
-        </label>
-      </div>
+      <div className="field-label">بتستخدمها بالـ (وحدة الاستخدام) *</div>
+      <UnitPicker options={USE_UNITS} value={f.unit} onChange={u => setF({ ...f, unit: u,
+        purchase_factor: KNOWN_FACTOR[`${u}|${f.purchase_unit}`] ?? f.purchase_factor })} />
+      <label className="check">
+        <input type="checkbox" checked={f.has_pack} onChange={e => setF({ ...f, has_pack: e.target.checked })} />
+        <span>بنشتريها بعبوة مختلفة (كيس، لفة، كيلو، باكو…)</span>
+      </label>
       {f.has_pack && (
-        <div className="two even">
-          <label>اسم العبوة<input value={f.purchase_unit} onChange={e => setF({ ...f, purchase_unit: e.target.value })} list="mat-units" placeholder="كيس" required /></label>
-          <label>العبوة فيها كام {f.unit || 'وحدة'}؟<input value={f.purchase_factor} onChange={e => setF({ ...f, purchase_factor: e.target.value })} inputMode="decimal" placeholder="100" required /></label>
-        </div>
+        <>
+          <div className="field-label">بتشتريها بالـ (العبوة)</div>
+          <UnitPicker options={PACK_UNITS.filter(u => u !== f.unit)} value={f.purchase_unit} onChange={setPack} />
+          <label>الـ{f.purchase_unit || 'عبوة'} فيها كام {f.unit || 'وحدة'}؟
+            <input value={f.purchase_factor} onChange={e => setF({ ...f, purchase_factor: e.target.value })} inputMode="decimal" placeholder="100" required />
+          </label>
+        </>
       )}
       {f.has_pack && parseNum(f.purchase_factor) > 0 && f.purchase_unit && (
         <div className="muted small">يعني الـ{f.purchase_unit} الواحد = {num(parseNum(f.purchase_factor), 3)} {f.unit}. هتشتري بالـ{f.purchase_unit} وتصرف بالـ{f.unit}.</div>
@@ -176,7 +191,10 @@ function MaterialForm({ material, cost, canCost, categories, onClose }) {
   const editUnitCost = open.unitCost
 
   async function save(e) {
-    e.preventDefault(); setBusy(true); setError('')
+    e.preventDefault(); setError('')
+    if (!f.unit.trim()) return setError('اختار وحدة الاستخدام')
+    if (f.has_pack && (!f.purchase_unit.trim() || !(factor > 0))) return setError('اختار العبوة واكتب فيها كام ' + f.unit)
+    setBusy(true)
     const payload = {
       name: f.name.trim(), category: f.category.trim() || null, unit: f.unit.trim() || 'قطعة',
       purchase_unit: f.has_pack ? f.purchase_unit.trim() || null : null,

@@ -190,3 +190,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .chip:hover { border-color: var(--brand); }
 .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
 .chip-unit { font-size: .72rem; color: var(--muted); }
+.field-label { font-weight: 600; font-size: .9rem; }
+.unit-chips { max-height: none; }
+.unit-chips .chip { padding: 6px 14px; }
+.chip-input { width: 140px; padding: 6px 10px; }
