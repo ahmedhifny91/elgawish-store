@@ -3,10 +3,15 @@ import { supabase } from './supabase'
 import { ALL_PERMS } from './permissions'
 import Customers from './Customers.jsx'
 import Users from './Users.jsx'
+import Materials from './Materials.jsx'
+import Products from './Products.jsx'
+import Purchases from './Purchases.jsx'
 
 const SECTIONS = [
   { id: 'customers', label: 'العملاء', icon: '👥', ready: true, perm: 'customers.view' },
-  { id: 'materials', label: 'الخامات والمخزن', icon: '🧵', ready: false, perm: 'materials.view' },
+  { id: 'materials', label: 'الخامات والمخزن', short: 'الخامات', icon: '🧵', ready: true, perm: 'materials.view' },
+  { id: 'purchases', label: 'فواتير المشتريات', short: 'المشتريات', icon: '🧾', ready: true, perm: ['materials.edit', 'materials.cost'] },
+  { id: 'products', label: 'المنتجات والتسعير', short: 'المنتجات', icon: '🏷️', ready: true, perm: 'materials.view' },
   { id: 'orders', label: 'الأوردرات', icon: '📦', ready: false, perm: 'orders.view' },
   { id: 'accounts', label: 'الحسابات', icon: '💰', ready: false, perm: 'accounts.view' },
   { id: 'users', label: 'المستخدمين', icon: '🔑', ready: true, perm: 'users.manage' },
@@ -25,7 +30,7 @@ export default function Layout({ session }) {
 
   const perms = me.is_owner ? ALL_PERMS : me.permissions || []
   const can = p => perms.includes(p)
-  const visible = SECTIONS.filter(s => can(s.perm))
+  const visible = SECTIONS.filter(s => [].concat(s.perm).some(can))
   const current = visible.find(s => s.id === section) || visible[0]
 
   return (
@@ -36,7 +41,7 @@ export default function Layout({ session }) {
           {visible.map(s => (
             <button key={s.id} className={'nav-item' + (s.id === current?.id ? ' active' : '')} onClick={() => setSection(s.id)}>
               <span className="nav-icon">{s.icon}</span>
-              <span className="nav-label">{s.label}</span>
+              <span className="nav-label"><span className="full">{s.label}</span><span className="short">{s.short || s.label}</span></span>
               {!s.ready && <span className="soon">قريباً</span>}
             </button>
           ))}
@@ -60,6 +65,9 @@ export default function Layout({ session }) {
           </div>
         ) : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
           : current.id === 'customers' ? <Customers can={can} />
+          : current.id === 'materials' ? <Materials can={can} />
+          : current.id === 'purchases' ? <Purchases can={can} />
+          : current.id === 'products' ? <Products can={can} />
           : (
             <div className="card empty">
               <div className="big-icon">{current.icon}</div>

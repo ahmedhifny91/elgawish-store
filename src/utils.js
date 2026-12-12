@@ -44,3 +44,36 @@ export function parseCustomerLines(text) {
       return { name, phone, valid: Boolean(name && phone) }
     })
 }
+
+// يقرا رقم مكتوب بالعربي أو الإنجليزي (١٢٫٥ أو 12.5 أو 12,5)
+export function parseNum(v) {
+  if (v === null || v === undefined || v === '') return NaN
+  const s = String(v)
+    .replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d))
+    .replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
+    .replace(/[٫,]/g, '.')
+    .replace(/[^\d.-]/g, '')
+  return s === '' ? NaN : Number(s)
+}
+
+export function num(n, digits = 2) {
+  const v = Number(n || 0)
+  return v.toLocaleString('en-US', { maximumFractionDigits: digits })
+}
+
+export function money(n) {
+  return `${num(n, 2)} ج.م`
+}
+
+export function roundPrice(n) {
+  // تقريب سعر البيع لأقرب ٥ جنيه
+  return Math.ceil(Number(n || 0) / 5) * 5
+}
+
+export function dbError(error) {
+  if (!error) return ''
+  if (error.code === '23505') return 'الاسم ده متسجل قبل كده'
+  if (error.code === '23503') return 'مينفعش تحذفه لأنه مستخدم في حاجات تانية (منتجات أو حركات مخزن). تقدر تخفيه بدل الحذف.'
+  if (error.code === '42501') return 'مش عندك صلاحية للعملية دي'
+  return error.message
+}
