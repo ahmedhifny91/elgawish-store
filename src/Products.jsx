@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, num, money, roundPrice, dbError } from './utils'
 
@@ -16,7 +17,6 @@ export default function Products({ can }) {
   const [modal, setModal] = useState(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     const [p, r, m] = await Promise.all([
       supabase.from('products').select('*').order('name'),
       supabase.from('product_materials').select('*'),
@@ -31,6 +31,7 @@ export default function Products({ can }) {
     setLoading(false)
   }, [canCost])
   useEffect(() => { load() }, [load])
+  useLive(['products', 'product_materials', 'materials', 'material_costs'], load)
 
   const matById = useMemo(() => Object.fromEntries(materials.map(m => [m.id, m])), [materials])
   const recipeOf = id => recipes.filter(r => r.product_id === id)

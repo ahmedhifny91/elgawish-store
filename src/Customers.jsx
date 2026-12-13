@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { normalizePhone, isEgyptMobile, whatsappLink, formatDate, parseCustomerLines } from './utils'
 
@@ -21,7 +22,6 @@ export default function Customers({ can = () => true }) {
   const [importing, setImporting] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     const { data, error } = await supabase.from('customers').select('*').order('created_at', { ascending: false })
     setLoading(false)
     if (error) setError(friendlyError(error))
@@ -29,6 +29,7 @@ export default function Customers({ can = () => true }) {
   }, [])
 
   useEffect(() => { load() }, [load])
+  useLive(['customers'], load)
 
   const filtered = useMemo(() => {
     const term = q.trim()

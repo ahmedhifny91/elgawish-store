@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, num, money, formatDate, dbError } from './utils'
 
@@ -19,7 +20,6 @@ export default function Materials({ can }) {
   const [modal, setModal] = useState(null) // {type, material}
 
   const load = useCallback(async () => {
-    setLoading(true)
     const { data, error } = await supabase.from('materials').select('*').order('name')
     if (error) setError(dbError(error)); else setRows(data)
     if (canCost) {
@@ -29,6 +29,7 @@ export default function Materials({ can }) {
     setLoading(false)
   }, [canCost])
   useEffect(() => { load() }, [load])
+  useLive(['materials', 'material_costs', 'stock_movements'], load)
 
   const isLow = m => Number(m.quantity) <= Number(m.min_quantity) && Number(m.min_quantity) > 0
   const lowCount = rows.filter(m => m.active && isLow(m)).length

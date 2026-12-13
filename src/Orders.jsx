@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import Invoice from './Invoice.jsx'
 import { parseNum, num, money, normalizePhone, dbError } from './utils'
@@ -24,7 +25,6 @@ export default function Orders({ can, openNew = false }) {
   const [viewing, setViewing] = useState(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     const { data, error } = await supabase.from('orders').select('*').order('id', { ascending: false }).limit(500)
     if (error) setError(dbError(error))
     setOrders(data || [])
@@ -36,6 +36,7 @@ export default function Orders({ can, openNew = false }) {
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
+  useLive(['orders', 'customers', 'payments', 'order_items'], load)
 
   const counts = useMemo(() => {
     const c = { all: orders.length, active: 0 }
@@ -396,6 +397,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
     }
   }, [o.id, o.paid, o.materials_used]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
+  useLive(['order_items', 'payments', 'order_costs', 'store_settings'], load)
 
   const rem = remaining(o)
   const hasProducts = items.some(i => i.product_id)
@@ -628,6 +630,7 @@ function OrderTools({ orderId, onChanged }) {
     setRows(r.data || []); setTools(t.data || [])
   }, [orderId])
   useEffect(() => { load() }, [load])
+  useLive(['order_tools', 'tools'], load)
 
   const byId = Object.fromEntries(tools.map(t => [t.id, t]))
   const used = new Set(rows.map(r => r.tool_id))

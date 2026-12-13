@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, shortDate } from './orderUtils'
@@ -18,7 +19,6 @@ export default function Tools({ can }) {
   const [showOff, setShowOff] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     const [t, u] = await Promise.all([
       supabase.from('tools').select('*').order('name'),
       supabase.from('order_tools').select('tool_id, uses, created_at'),
@@ -31,6 +31,7 @@ export default function Tools({ can }) {
     setTools(list); setUsage(use); setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
+  useLive(['tools', 'order_tools'], load)
 
   const shown = tools.filter(t => showOff || t.active)
   const autoSum = tools.filter(t => t.active && t.auto_apply).reduce((s, t) => s + Number(t.per_use_cost), 0)

@@ -24,8 +24,8 @@ function StaffApp() {
   useEffect(() => {
     if (!isConfigured) return
     supabase.auth.getSession().then(({ data }) => {
-      // جلسة قديمة من غير استخدام أكتر من ١٥ دقيقة = قفل
-      if (data.session && isExpired()) setLocked(true)
+      // أي فتح أو Refresh للصفحة بيطلب فتح القفل (بالبصمة أو كلمة المرور)
+      if (data.session) setLocked(true)
       setSession(data.session)
     })
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
@@ -75,7 +75,7 @@ function StaffApp() {
   if (welcome) return <Welcome name={name} />
   return (
     <>
-      <Layout session={session} onLock={() => { localStorage.removeItem('elg_last_active'); setLocked(true) }} />
+      <Layout session={session} />
       {offerBio && <BioOffer session={session} name={name} onDone={() => setOfferBio(false)} />}
     </>
   )

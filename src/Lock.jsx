@@ -41,7 +41,7 @@ export function LockScreen({ session, name, onUnlock }) {
         <img src="./logo.png" alt="الجاويش" className="logo-lg" />
         <div className="lock-icon">🔒</div>
         <h2 className="text-center">تم قفل النظام</h2>
-        <p className="muted text-center small">لحماية بياناتك، يُقفل النظام تلقائياً بعد ١٥ دقيقة من عدم الاستخدام.</p>
+        <p className="muted text-center small">لحماية بياناتك، يُقفل النظام عند إعادة فتحه أو تحديث الصفحة، وبعد ١٥ دقيقة من عدم الاستخدام.</p>
         {name && <div className="text-center bold">{name}</div>}
         {hasBio && <button type="button" className="btn primary block" onClick={bio}>👆 الدخول بالبصمة / بصمة الوجه</button>}
         <label>كلمة المرور<input type="password" value={pw} onChange={e => setPw(e.target.value)} autoFocus={!hasBio} autoComplete="current-password" /></label>

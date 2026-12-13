@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { PurchaseInputs, UnitFields, computePurchase, packLabel } from './Materials.jsx'
 import { parseNum, money, num, formatDate, dbError } from './utils'
@@ -20,7 +21,6 @@ export default function Purchases({ can }) {
   const [viewing, setViewing] = useState(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     if (canCost) {
       const { data } = await supabase.from('purchase_invoices').select('*').order('invoice_date', { ascending: false }).order('id', { ascending: false }).limit(200)
       setInvoices(data || [])
@@ -28,6 +28,7 @@ export default function Purchases({ can }) {
     setLoading(false)
   }, [canCost])
   useEffect(() => { load() }, [load])
+  useLive(['purchase_invoices'], load)
 
   const monthTotal = invoices
     .filter(i => i.invoice_date?.slice(0, 7) === new Date().toISOString().slice(0, 7))

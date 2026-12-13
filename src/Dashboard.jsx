@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { money, num } from './utils'
 import { STATUS, remaining, isOverdue, shortDate } from './orderUtils'
 
@@ -12,6 +13,8 @@ function greeting() {
 
 export default function Dashboard({ me, can, go }) {
   const [d, setD] = useState(null)
+  const [tick, setTick] = useState(0)
+  useLive(['customers', 'orders', 'payments', 'expenses', 'purchase_invoices', 'materials', 'material_costs', 'products'], () => setTick(t => t + 1))
 
   useEffect(() => {
     (async () => {
@@ -54,7 +57,7 @@ export default function Dashboard({ me, can, go }) {
       setD(out)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const today = new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
   if (!d) return <div className="spinner" />

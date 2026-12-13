@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, PAY_KIND, shortDate } from './orderUtils'
@@ -48,8 +49,8 @@ export default function Accounts({ can }) {
   const [editing, setEditing] = useState(null)
   const [from, to] = periodRange(period, custom)
 
-  const load = useCallback(async () => {
-    setData(null)
+  const load = useCallback(async (silent) => {
+    if (silent !== true) setData(null)
     // نجيب من أول ٦ شهور فاتوا أو من أول الفترة (الأقدم) علشان التقرير الشهري
     const now = new Date()
     const sixAgo = iso(new Date(now.getFullYear(), now.getMonth() - 5, 1))
@@ -76,6 +77,7 @@ export default function Accounts({ can }) {
     })
   }, [from, to])
   useEffect(() => { load() }, [load])
+  useLive(['payments', 'purchase_invoices', 'expenses', 'orders', 'order_costs'], () => load(true))
 
   const calc = useMemo(() => {
     if (!data) return null
