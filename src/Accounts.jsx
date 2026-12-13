@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, PAY_KIND, shortDate } from './orderUtils'
+import { orderCost } from './Orders.jsx'
 
 export const EXPENSE_CATS = [
   { id: 'صيانة', icon: '🔧' },
@@ -63,10 +64,9 @@ export default function Accounts({ can }) {
     ])
     const err = pay.error || inv.error || exp.error || ord.error
     if (err) { setError(dbError(err)); setData({ payments: [], invoices: [], expenses: [], orders: [], costs: {}, customers: {} }); return }
-    const orderIds = (ord.data || []).filter(o => o.materials_used).map(o => o.id)
     const custIds = [...new Set((ord.data || []).map(o => o.customer_id).filter(Boolean))]
     const [oc, cs] = await Promise.all([
-      orderIds.length ? supabase.from('order_costs').select('*').in('order_id', orderIds) : { data: [] },
+      supabase.from('order_costs').select('*'),
       custIds.length ? supabase.from('customers').select('id, name').in('id', custIds) : { data: [] },
     ])
     setData({
@@ -112,7 +112,7 @@ export default function Accounts({ can }) {
     const periodOrders = data.orders.filter(o => inRange(o.order_date))
     const costed = periodOrders.filter(o => data.costs[o.id])
     const sales = costed.reduce((s, o) => s + Number(o.total) - Number(o.delivery_fee), 0)
-    const ordersCost = costed.reduce((s, o) => s + Number(data.costs[o.id].materials_cost) + Number(data.costs[o.id].extra_cost), 0)
+    const ordersCost = costed.reduce((s, o) => s + orderCost(data.costs[o.id]), 0)
     const receivable = data.orders.reduce((s, o) => s + Math.max(Number(o.total) - Number(o.paid), 0), 0)
 
     // آخر ٦ شهور
@@ -187,12 +187,12 @@ export default function Accounts({ can }) {
             {calc.costedCount === 0 ? <div className="panel-empty">لسه مفيش أوردرات اتصرفلها خامات في الفترة دي.</div> : (
               <div className="profit-strip">
                 <div><span>مبيعات {calc.costedCount} أوردر</span><b>{money(calc.sales)}</b></div>
-                <div><span>تكلفة الخامات والمصنعية</span><b>{money(calc.ordersCost)}</b></div>
+                <div><span>تكلفة الخامات والمصنعية والأدوات</span><b>{money(calc.ordersCost)}</b></div>
                 <div><span>ربح الأوردرات</span><b className={calc.sales - calc.ordersCost >= 0 ? 'pos' : 'neg'}>{money(calc.sales - calc.ordersCost)}</b></div>
                 <div><span>هامش الربح</span><b>{calc.sales > 0 ? num((calc.sales - calc.ordersCost) / calc.sales * 100, 0) + '%' : '—'}</b></div>
               </div>
             )}
-            <div className="muted small">ده الربح من الشغل نفسه (سعر البيع ناقص تكلفة الخامات)، من غير التوصيل والمصروفات التانية.</div>
+            <div className="muted small">ده الربح من الشغل نفسه (سعر البيع ناقص تكلفة الخامات والأدوات المستهلكة)، من غير التوصيل والمصروفات التانية.</div>
           </section>
 
           <div className="dash-grid">

@@ -31,7 +31,7 @@ export default function Dashboard({ me, can, go }) {
               out.custNames = Object.fromEntries((data || []).map(c => [c.id, c.name]))
             }
           }))
-        jobs.push(supabase.from('orders').select('id', { count: 'exact', head: true }).gte('created_at', monthStart()).neq('status', 'cancelled').then(r => { out.monthOrders = r.count ?? 0 }))
+        jobs.push(supabase.from('orders').select('id', { count: 'exact', head: true }).gte('order_date', monthStart().slice(0, 10)).neq('status', 'cancelled').then(r => { out.monthOrders = r.count ?? 0 }))
         jobs.push(supabase.from('payments').select('amount, kind').gte('paid_at', monthStart()).then(r => {
           out.monthIn = (r.data || []).reduce((s, p) => s + (p.kind === 'refund' ? -1 : 1) * Number(p.amount), 0)
         }))

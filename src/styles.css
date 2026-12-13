@@ -372,3 +372,22 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .ledger-dot.in { background: #e3effc; color: #1b64be; }
 .ledger-dot.out { background: #fdeadf; color: #b4521d; }
 @media (max-width: 760px) { .cb-row { grid-template-columns: 100px 1fr 80px; } .mb-row { grid-template-columns: 44px 1fr 90px; } }
+
+/* ===== الأدوات والمستهلكات ===== */
+.hint-box { background: var(--brand-soft); color: var(--brand); border-radius: 10px; padding: 8px 12px; font-size: .9rem; }
+.old-box { background: #fffbea; border: 1px solid #f3e3a6; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tools-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.tools-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tools-box .qty { width: 64px; }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.tool-card { display: flex; flex-direction: column; gap: 10px; }
+.tool-card.off { opacity: .6; }
+.tool-top { display: flex; align-items: flex-start; gap: 8px; }
+.tool-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; background: var(--bg); border-radius: 10px; padding: 8px 4px; }
+.tool-nums > div { display: flex; flex-direction: column; gap: 2px; }
+.life { display: flex; flex-direction: column; gap: 4px; }
+.life-bar { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.life-bar > div { height: 100%; background: var(--brand); border-radius: 6px; }
+.life-bar > div.near { background: #e0a100; }
+.life-bar > div.over { background: #c0392b; }
+.tool-actions { display: flex; gap: 6px; flex-wrap: wrap; }

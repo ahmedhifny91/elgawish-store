@@ -5,6 +5,8 @@ import Invoice from './Invoice.jsx'
 import { parseNum, num, money, normalizePhone, dbError } from './utils'
 import { STATUSES, STATUS, FLOW, METHODS, PAY_KIND, remaining, isOverdue, shortDate } from './orderUtils'
 
+const todayStr = () => new Date().toLocaleDateString('en-CA')
+
 const TABS = [
   { id: 'active', label: 'الشغّالة' },
   ...STATUSES.map(s => ({ id: s.id, label: `${s.icon} ${s.label}` })),
@@ -87,7 +89,7 @@ export default function Orders({ can, openNew = false }) {
                 <div className="grow">
                   <div className="bold">{c?.name || 'بدون عميل'} <span className={'status s-' + o.status}>{STATUS[o.status].icon} {STATUS[o.status].label}</span></div>
                   <div className="muted small">
-                    {o.due_date ? <span className={isOverdue(o) ? 'neg bold' : ''}>{isOverdue(o) ? '⏰ متأخر · ' : '📅 '}التسليم {shortDate(o.due_date)}</span> : 'من غير ميعاد'}
+                    📥 {shortDate(o.order_date)} · {o.due_date ? <span className={isOverdue(o) ? 'neg bold' : ''}>{isOverdue(o) ? '⏰ متأخر · ' : '📅 '}التسليم {shortDate(o.due_date)}</span> : 'من غير ميعاد'}
                     {o.delivery_method === 'pickup' ? ' · استلام من المحل' : ' · توصيل'}
                   </div>
                 </div>
@@ -127,11 +129,13 @@ function OrderForm({ order, can, onClose, onSaved }) {
   const [items, setItems] = useState([])
   const [prodTab, setProdTab] = useState('')
   const [f, setF] = useState({
-    due_date: order?.due_date || '', delivery_method: order?.delivery_method || 'delivery',
+    order_date: order?.order_date || todayStr(), due_date: order?.due_date || '', delivery_method: order?.delivery_method || 'delivery',
     delivery_address: order?.delivery_address || '', delivery_fee: order?.delivery_fee ?? '',
     discount: order?.discount ?? '', notes: order?.notes || '',
   })
   const [dep, setDep] = useState({ amount: '', method: 'كاش' })
+  const [old, setOld] = useState({ status: 'delivered', deduct: false })
+  const isOld = isNew && f.order_date && f.order_date < todayStr()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -185,13 +189,13 @@ function OrderForm({ order, can, onClose, onSaved }) {
         cid = data.id
       }
       const payload = {
-        customer_id: cid, due_date: f.due_date || null, delivery_method: f.delivery_method,
+        customer_id: cid, order_date: f.order_date || todayStr(), due_date: f.due_date || null, delivery_method: f.delivery_method,
         delivery_address: f.delivery_method === 'delivery' ? (f.delivery_address.trim() || null) : null,
         delivery_fee: fee, discount: parseNum(f.discount) || 0, notes: f.notes.trim() || null,
       }
       let id = order?.id
       if (isNew) {
-        const { data, error } = await supabase.from('orders').insert(payload).select('id').single()
+        const { data, error } = await supabase.from('orders').insert(isOld ? { ...payload, status: old.status } : payload).select('id').single()
         if (error) throw error
         id = data.id
       } else {
@@ -206,8 +210,20 @@ function OrderForm({ order, can, onClose, onSaved }) {
         })))
         if (error) throw error
       }
+      if (isNew) {
+        // الأدوات اللي بتتحسب على كل أوردر (طابعة، أحبار…)
+        await supabase.rpc('apply_auto_tools', { p_order: id })
+        // أوردر قديم اتشغل خلاص: نحسب تكلفة خاماته، ونخصمها من المخزن بس لو اخترت كده
+        if (isOld && old.status !== 'booked' && items.some(i => i.product_id)) {
+          const r = await supabase.rpc('consume_order_materials', { p_order: id, p_deduct: old.deduct })
+          if (r.error && old.deduct) await supabase.rpc('consume_order_materials', { p_order: id, p_deduct: false })
+        }
+      }
       if (isNew && depAmount > 0 && can('payments.record')) {
-        const { error } = await supabase.from('payments').insert({ order_id: id, kind: 'deposit', amount: depAmount, method: dep.method })
+        const { error } = await supabase.from('payments').insert({
+          order_id: id, kind: isOld && depAmount >= total ? 'balance' : 'deposit', amount: depAmount, method: dep.method,
+          ...(isOld ? { paid_at: new Date(f.order_date + 'T12:00:00').toISOString() } : {}),
+        })
         if (error) throw error
       }
       onSaved(id)
@@ -293,8 +309,28 @@ function OrderForm({ order, can, onClose, onSaved }) {
             <button type="button" className={f.delivery_method === 'delivery' ? 'on' : ''} onClick={() => setF({ ...f, delivery_method: 'delivery' })}>توصيل</button>
             <button type="button" className={f.delivery_method === 'pickup' ? 'on' : ''} onClick={() => setF({ ...f, delivery_method: 'pickup' })}>استلام من عندنا</button>
           </div>
-          <div className="three">
+          <div className="two even">
+            <label>تاريخ استلام الأوردر<input type="date" value={f.order_date} max={todayStr()} onChange={e => setF({ ...f, order_date: e.target.value })} /></label>
             <label>ميعاد التسليم<input type="date" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} /></label>
+          </div>
+          {isOld && (
+            <div className="old-box">
+              <div className="bold">📜 أوردر قديم (قبل النهارده)</div>
+              <label>حالته دلوقتي
+                <select value={old.status} onChange={e => setOld({ ...old, status: e.target.value })}>
+                  {STATUSES.filter(s => s.id !== 'cancelled').map(s => <option key={s.id} value={s.id}>{s.icon} {s.label}</option>)}
+                </select>
+              </label>
+              {old.status !== 'booked' && (
+                <label className="check">
+                  <input type="checkbox" checked={old.deduct} onChange={e => setOld({ ...old, deduct: e.target.checked })} />
+                  اخصم خاماته من المخزن دلوقتي
+                </label>
+              )}
+              <div className="muted small">{old.status === 'booked' ? 'الخامات هتتخصم لما تبدأ تشتغل عليه.' : old.deduct ? 'الخامات هتتخصم من المخزن الحالي.' : 'تكلفة الخامات هتتحسب للربح من غير ما تقلّ من المخزن (لأنها اتصرفت زمان).'} والدفعة هتتسجل بتاريخ الأوردر.</div>
+            </div>
+          )}
+          <div className="three">
             {f.delivery_method === 'delivery' && <label>مصاريف التوصيل<input value={f.delivery_fee} onChange={e => setF({ ...f, delivery_fee: e.target.value })} inputMode="decimal" placeholder="0" /></label>}
             <label>خصم<input value={f.discount} onChange={e => setF({ ...f, discount: e.target.value })} inputMode="decimal" placeholder="0" /></label>
           </div>
@@ -305,7 +341,7 @@ function OrderForm({ order, can, onClose, onSaved }) {
         {/* العربون */}
         {isNew && can('payments.record') && (
           <section className="form-section">
-            <div className="section-title">💵 العربون</div>
+            <div className="section-title">💵 {isOld ? 'اللي اتدفع' : 'العربون'}</div>
             <div className="two even">
               <label>المبلغ<input value={dep.amount} onChange={e => setDep({ ...dep, amount: e.target.value })} inputMode="decimal" placeholder="0" /></label>
               <label>طريقة الدفع
@@ -410,6 +446,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
           <div className="grow">
             <div className="bold big-name">{customer?.name || 'بدون عميل'}</div>
             {customer && <div className="muted small"><a href={`tel:${customer.phone}`} dir="ltr">{customer.phone}</a></div>}
+            <div className="small muted">📥 استلمنا الأوردر {shortDate(o.order_date)}</div>
             <div className="small">
               {o.delivery_method === 'pickup' ? '🏠 استلام من عندنا' : `🛵 توصيل${o.delivery_address ? ': ' + o.delivery_address : ''}`}
               {o.due_date && <span className={isOverdue(o) ? 'neg bold' : ''}> · 📅 {shortDate(o.due_date)}{isOverdue(o) && ' (متأخر)'}</span>}
@@ -449,8 +486,8 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             <div className={rem > 0 ? 'neg bold' : 'pos bold'}><span>الباقي</span><span>{rem > 0 ? money(rem) : '✓ خالص'}</span></div>
             {cost && (
               <div className="muted small profit-line">
-                <span>تكلفة {money(Number(cost.materials_cost) + Number(cost.extra_cost))} · ربح</span>
-                <span>{money(Number(o.total) - Number(o.delivery_fee) - Number(cost.materials_cost) - Number(cost.extra_cost))}</span>
+                <span>تكلفة {money(orderCost(cost))} · ربح</span>
+                <span>{money(Number(o.total) - Number(o.delivery_fee) - orderCost(cost))}</span>
               </div>
             )}
           </div>
@@ -469,6 +506,8 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             )}
           </div>
         </div>
+
+        {can('materials.cost') && <OrderTools orderId={o.id} onChanged={load} />}
 
         {o.notes && <div className="note-box">📝 {o.notes}</div>}
         {o.materials_used && <div className="muted small">✓ الخامات اتصرفت من المخزن للأوردر ده</div>}
@@ -534,12 +573,15 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
 
 function PaymentForm({ order, onClose, onDone }) {
   const rem = remaining(order)
-  const [f, setF] = useState({ kind: Number(order.paid) > 0 ? 'balance' : 'deposit', amount: rem > 0 ? String(rem) : '', method: 'كاش', note: '' })
+  const [f, setF] = useState({ kind: Number(order.paid) > 0 ? 'balance' : 'deposit', amount: rem > 0 ? String(rem) : '', method: 'كاش', note: '', date: todayStr() })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function save(e) {
     e.preventDefault(); setBusy(true); setError('')
-    const { error } = await supabase.from('payments').insert({ order_id: order.id, kind: f.kind, amount: parseNum(f.amount), method: f.method, note: f.note || null })
+    const { error } = await supabase.from('payments').insert({
+      order_id: order.id, kind: f.kind, amount: parseNum(f.amount), method: f.method, note: f.note || null,
+      ...(f.date && f.date !== todayStr() ? { paid_at: new Date(f.date + 'T12:00:00').toISOString() } : {}),
+    })
     setBusy(false)
     if (error) setError(dbError(error)); else onDone()
   }
@@ -553,7 +595,10 @@ function PaymentForm({ order, onClose, onDone }) {
           <label>المبلغ *<input value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} inputMode="decimal" required autoFocus /></label>
           <label>طريقة الدفع<select value={f.method} onChange={e => setF({ ...f, method: e.target.value })}>{METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
         </div>
-        <label>ملاحظة<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
+        <div className="two even">
+          <label>التاريخ<input type="date" value={f.date} max={todayStr()} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+          <label>ملاحظة<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
+        </div>
         <div className="muted small">الباقي على الأوردر: {money(rem)}</div>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
@@ -562,5 +607,69 @@ function PaymentForm({ order, onClose, onDone }) {
         </div>
       </form>
     </Modal>
+  )
+}
+
+export const orderCost = c => c ? Number(c.materials_cost) + Number(c.extra_cost) + Number(c.tools_cost || 0) : 0
+
+/* ============================== الأدوات المستهلكة في الأوردر ============================== */
+
+function OrderTools({ orderId, onChanged }) {
+  const [rows, setRows] = useState([])
+  const [tools, setTools] = useState([])
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    const [r, t] = await Promise.all([
+      supabase.from('order_tools').select('tool_id, uses, cost').eq('order_id', orderId),
+      supabase.from('tools').select('id, name, category, per_use_cost, active').order('name'),
+    ])
+    setRows(r.data || []); setTools(t.data || [])
+  }, [orderId])
+  useEffect(() => { load() }, [load])
+
+  const byId = Object.fromEntries(tools.map(t => [t.id, t]))
+  const used = new Set(rows.map(r => r.tool_id))
+  const total = rows.reduce((s, r) => s + Number(r.cost), 0)
+
+  async function run(q) {
+    setError('')
+    const { error } = await q
+    if (error) setError(dbError(error))
+    await load(); onChanged()
+  }
+  const add = id => run(supabase.from('order_tools').insert({ order_id: orderId, tool_id: id, uses: 1 }))
+  const setUses = (id, v) => { const n = parseNum(v); if (n > 0) run(supabase.from('order_tools').update({ uses: n }).eq('order_id', orderId).eq('tool_id', id)) }
+  const remove = id => run(supabase.from('order_tools').delete().eq('order_id', orderId).eq('tool_id', id))
+
+  if (!tools.length && !rows.length) return null
+  return (
+    <div className="tools-box">
+      <div className="tools-head">
+        <div className="section-title">🧰 أدوات ومستهلكات <span className="muted small">({money(total)})</span></div>
+        <button className="btn ghost small" onClick={() => setOpen(!open)}>{open ? 'تمام' : '✏️ تعديل'}</button>
+      </div>
+      {rows.length === 0 && <div className="muted small">مفيش أدوات محسوبة على الأوردر ده.</div>}
+      {rows.map(r => (
+        <div key={r.tool_id} className="pay-line">
+          <div className="grow">{byId[r.tool_id]?.name || 'أداة'}</div>
+          {open
+            ? <input className="qty" defaultValue={num(r.uses)} inputMode="decimal" title="عدد مرات الاستخدام" onBlur={e => e.target.value !== num(r.uses) && setUses(r.tool_id, e.target.value)} />
+            : Number(r.uses) !== 1 && <span className="muted small">× {num(r.uses)}</span>}
+          <b>{money(r.cost)}</b>
+          {open && <button className="icon-btn sm" title="شيل" onClick={() => remove(r.tool_id)}>✕</button>}
+        </div>
+      ))}
+      {open && (
+        <div className="chips">
+          {tools.filter(t => t.active && !used.has(t.id)).map(t => (
+            <button key={t.id} className="chip" onClick={() => add(t.id)}>+ {t.name} <span className="chip-unit">{money(t.per_use_cost)}</span></button>
+          ))}
+        </div>
+      )}
+      {open && <div className="muted small">الرقم جنب الأداة = عدد مرات الاستخدام في الأوردر ده (مثلاً ٣ لو الأوردر كبير وصرف حبر قد ٣ أوردرات).</div>}
+      {error && <div className="alert">{error}</div>}
+    </div>
   )
 }
