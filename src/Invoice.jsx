@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from './supabase'
-import { money, num, dbError, whatsappLink } from './utils'
+import { money, num, dbError } from './utils'
 import { elementToPdf, downloadFile } from './pdf'
 import { STATUS, PAY_KIND, remaining } from './orderUtils'
 
@@ -20,48 +20,6 @@ export default function Invoice({ order: o, items, payments, customer, settings,
     return elementToPdf(paperRef.current, fileName)
   }
 
-  // يرفع الـ PDF (مخزن خاص) ويعمل لينك صالح ٣٠ يوم، ويفتح محادثة العميل والرسالة جاهزة
-  async function send() {
-    if (!customer?.phone) { setMsg('العميل ملوش رقم تليفون'); return }
-    setBusy('send'); setMsg('')
-    // نفتح الصفحة فوراً مع الضغطة علشان المتصفح ميمنعهاش
-    const win = window.open('', '_blank')
-    if (win) win.document.write('<p dir="rtl" style="font-family:sans-serif;padding:20px">جاري تجهيز الفاتورة…</p>')
-    try {
-      const file = await makePdf()
-      const path = `orders/${o.id}/${crypto.randomUUID()}.pdf`
-      const up = await supabase.storage.from('invoices').upload(path, file, { contentType: 'application/pdf' })
-      if (up.error) throw up.error
-      // لينك قصير على موقع المحل
-      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-      const rnd = crypto.getRandomValues(new Uint8Array(10))
-      const code = Array.from(rnd, b => alphabet[b % alphabet.length]).join('')
-      const ins = await supabase.from('invoice_links').insert({ code, order_id: o.id, path })
-      if (ins.error) throw ins.error
-      const shortUrl = new URL(`./?i=${code}`, window.location.href.split('?')[0].split('#')[0]).href
-      const text = [
-        `أهلاً ${customer.name} 🤍`,
-        `شكراً إنك اخترت ${s.store_name || 'الجاويش'}، ويارب الشغل يعجبك.`,
-        '',
-        `🧾 فاتورة أوردرك رقم #${o.id}`,
-        `الإجمالي: ${money(o.total)}`,
-        Number(o.paid) > 0 ? `المدفوع: ${money(o.paid)}` : null,
-        rem > 0 ? `الباقي: ${money(rem)}` : 'خالص ✓',
-        '',
-        `تقدر تشوف الفاتورة وتحملها من هنا:`,
-        shortUrl,
-        s.invoice_footer ? `\n${s.invoice_footer}` : null,
-      ].filter(x => x !== null).join('\n')
-      const url = `${whatsappLink(customer.phone)}?text=${encodeURIComponent(text)}`
-      if (win) win.location.href = url
-      else window.location.href = url
-    } catch (e) {
-      if (win) win.close()
-      setMsg('حصلت مشكلة في تجهيز الفاتورة: ' + e.message)
-    }
-    setBusy('')
-  }
-
   async function download() {
     setBusy('dl'); setMsg('')
     try { downloadFile(await makePdf()) } catch (e) { setMsg('حصلت مشكلة في عمل الـ PDF: ' + e.message) }
@@ -74,9 +32,8 @@ export default function Invoice({ order: o, items, payments, customer, settings,
         <button className="btn ghost" onClick={onClose}>← رجوع</button>
         <div className="grow" />
         {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المحل</button>}
-        <button className="btn ghost" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جاري التجهيز…' : '⬇️ تحميل PDF'}</button>
+        <button className="btn primary" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جاري التجهيز…' : '⬇️ تحميل PDF'}</button>
         <button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>
-        <button className="btn primary" onClick={send} disabled={!!busy}>{busy === 'send' ? 'جاري التجهيز…' : '💬 إرسال على واتساب'}</button>
       </div>
       {msg && <div className="invoice-msg no-print">{msg}</div>}
 
