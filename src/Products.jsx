@@ -49,7 +49,7 @@ export default function Products({ can }) {
   return (
     <div>
       <div className="page-head">
-        <div><h1>المنتجات والتسعير</h1><div className="muted">كل منتج بخاماته، وتكلفته، وسعر بيعه</div></div>
+        <div><h1>المنتجات والتسعير</h1><div className="muted">مكوّنات كل منتج وتكلفته وسعر بيعه</div></div>
         {canEdit && <div className="actions"><button className="btn primary" onClick={() => setModal({ type: 'edit', product: null })}>+ منتج جديد</button></div>}
       </div>
       <input className="search" placeholder="ابحث باسم المنتج…" value={q} onChange={e => setQ(e.target.value)} />
@@ -57,7 +57,7 @@ export default function Products({ can }) {
 
       {loading ? <div className="spinner" /> : filtered.length === 0 ? (
         <div className="card empty"><div className="big-icon">🏷️</div>
-          <p className="muted">{products.length ? 'مفيش نتايج' : 'لسه مفيش منتجات. ضيف منتج وحدد الخامات اللي بيستهلكها، والسيستم هيحسب التكلفة وسعر البيع.'}</p></div>
+          <p className="muted">{products.length ? 'لا توجد نتائج' : 'لا توجد منتجات بعد. أضف منتجاً وحدّد الخامات التي يستهلكها، وسيحسب النظام التكلفة وسعر البيع.'}</p></div>
       ) : (
         <div className="grid-cards">
           {filtered.map(p => {
@@ -77,14 +77,14 @@ export default function Products({ can }) {
                 {canCost && (
                   <div className="small cost-lines">
                     <div><span>الخامات</span><span>{money(mc)}</span></div>
-                    {Number(p.extra_cost) > 0 && <div><span>مصنعية وتغليف</span><span>{money(p.extra_cost)}</span></div>}
+                    {Number(p.extra_cost) > 0 && <div><span>المصنعية والتغليف</span><span>{money(p.extra_cost)}</span></div>}
                     <div className="bold"><span>التكلفة</span><span>{money(total)}</span></div>
                     <div className={profit >= 0 ? 'pos' : 'neg'}><span>الربح</span><span>{money(profit)} {total > 0 && `(${num(profit / total * 100, 0)}%)`}</span></div>
                   </div>
                 )}
                 <div className="muted small">
                   {recipeOf(p.id).length} خامة
-                  {make !== null && <> · <span className={make > 0 ? '' : 'warn-inline'}>المخزن يكفي {make} قطعة</span></>}
+                  {make !== null && <> · <span className={make > 0 ? '' : 'warn-inline'}>المخزون يكفي لـ {make} قطعة</span></>}
                 </div>
                 <div className="row-actions">
                   {canEdit && <button className="btn ghost small" onClick={() => setModal({ type: 'produce', product: p })}>تصنيع</button>}
@@ -164,13 +164,13 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
       <form className="form" onSubmit={save}>
         <fieldset disabled={readOnly} className="plain">
           <div className="two even">
-            <label>اسم المنتج *<input value={f.name} onChange={set('name')} required autoFocus placeholder="مثلاً: شمعة برطمان ٢٠٠ جرام" /></label>
+            <label>اسم المنتج *<input value={f.name} onChange={set('name')} required autoFocus placeholder="مثال: شمعة برطمان ٢٠٠ جرام" /></label>
             <label>التصنيف<input value={f.category} onChange={set('category')} placeholder="شموع، هدايا، توزيعات…" /></label>
           </div>
 
-          <div className="bold" style={{ margin: '10px 0 6px' }}>الخامات اللي بتدخل في القطعة الواحدة</div>
-          {lines.length === 0 && <div className="muted small">لسه مفيش خامات. اختار من تحت.</div>}
-          {lines.length > 0 && !readOnly && <div className="muted small">ينفع تكتب الكمية ككسر: مثلاً استيكر من ورقة فيها ١٥ يبقى <b dir="ltr">1/15</b> ورقة.</div>}
+          <div className="bold" style={{ margin: '10px 0 6px' }}>الخامات الداخلة في القطعة الواحدة</div>
+          {lines.length === 0 && <div className="muted small">لم تُضف خامات بعد. اختر من القائمة أدناه.</div>}
+          {lines.length > 0 && !readOnly && <div className="muted small">يمكن إدخال الكمية ككسر: مثلاً ملصق من ورقة تحتوي على ١٥ ملصقاً = <b dir="ltr">1/15</b> ورقة.</div>}
           {lines.map(l => {
             const m = matById[l.material_id]
             const lineCost = (parseNum(l.qty) || 0) * (costs[l.material_id] || 0)
@@ -178,7 +178,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
               <div key={l.material_id} className="recipe-line">
                 <span className="grow">{m?.name}</span>
                 <input value={l.qty} onChange={e => setLines(lines.map(x => x.material_id === l.material_id ? { ...x, qty: e.target.value } : x))}
-                  placeholder="الكمية" className="qty" required title="ينفع تكتب كسر زي 1/15" />
+                  placeholder="الكمية" className="qty" required title="يمكن إدخال كسر مثل 1/15" />
                 <span className="unit-tag">{m?.unit}</span>
                 {canCost && <span className="muted small line-cost">{money(lineCost)}</span>}
                 {!readOnly && <button type="button" className="icon-btn" onClick={() => setLines(lines.filter(x => x.material_id !== l.material_id))}>✕</button>}
@@ -187,7 +187,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
           })}
           {!readOnly && (
             <div className="picker">
-              <input className="picker-search" value={pickQ} onChange={e => setPickQ(e.target.value)} placeholder="🔍 دوّر على خامة…" />
+              <input className="picker-search" value={pickQ} onChange={e => setPickQ(e.target.value)} placeholder="🔍 ابحث عن خامة…" />
               {!pickQ.trim() && (
                 <div className="tabs">
                   {cats.map(c => (
@@ -198,7 +198,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
                 </div>
               )}
               <div className="chips">
-                {shown.length === 0 && <span className="muted small">مفيش خامات هنا. ضيفها الأول من صفحة الخامات.</span>}
+                {shown.length === 0 && <span className="muted small">لا توجد خامات هنا. أضفها أولاً من صفحة الخامات.</span>}
                 {shown.map(m => (
                   <button type="button" key={m.id} className={'chip' + (used.has(m.id) ? ' on' : '')} onClick={() => toggleMaterial(m)}>
                     {used.has(m.id) ? '✓ ' : '+ '}{m.name}
@@ -211,7 +211,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
 
           {canCost && (
             <div className="two even" style={{ marginTop: 10 }}>
-              <label>مصنعية / تغليف / تكاليف تانية للقطعة (ج.م)<input value={f.extra_cost} onChange={set('extra_cost')} inputMode="decimal" placeholder="0" /></label>
+              <label>المصنعية / التغليف / تكاليف أخرى للقطعة (ج.م)<input value={f.extra_cost} onChange={set('extra_cost')} inputMode="decimal" placeholder="0" /></label>
               <label>هامش الربح %<input value={f.margin_percent} onChange={set('margin_percent')} inputMode="decimal" /></label>
             </div>
           )}
@@ -233,13 +233,13 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
             </label>
             {canCost && <div className={'profit-box ' + (profit >= 0 ? 'pos' : 'neg')}>ربح القطعة: <b>{money(profit)}</b>{total > 0 && <> ({num(profit / total * 100, 0)}%)</>}</div>}
           </div>
-          <label style={{ marginTop: 10 }}>وصف<textarea rows="2" value={f.description} onChange={set('description')} /></label>
+          <label style={{ marginTop: 10 }}>الوصف<textarea rows="2" value={f.description} onChange={set('description')} /></label>
           {!isNew && <label className="check"><input type="checkbox" checked={!f.active} onChange={e => setF({ ...f, active: !e.target.checked })} /><span>إخفاء المنتج</span></label>}
         </fieldset>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>{readOnly ? 'إغلاق' : 'إلغاء'}</button>
-          {!readOnly && <button className="btn primary" disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>}
+          {!readOnly && <button className="btn primary" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>}
           {!isNew && !readOnly && <button type="button" className="btn ghost danger-text" onClick={remove} style={{ marginInlineEnd: 'auto' }}>حذف</button>}
         </div>
       </form>
@@ -265,10 +265,10 @@ function Produce({ product, recipe, matById, onClose }) {
     <Modal title={`تصنيع: ${product.name}`} onClose={() => onClose(false)}>
       <form className="form" onSubmit={save}>
         <label>عدد القطع<input value={count} onChange={e => setCount(e.target.value)} inputMode="decimal" required autoFocus /></label>
-        {recipe.length === 0 ? <div className="warn">المنتج ده لسه ملوش خامات متحددة.</div> : (
+        {recipe.length === 0 ? <div className="warn">لم تُحدَّد خامات لهذا المنتج بعد.</div> : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>الخامة</th><th>هيتصرف</th><th>المتاح</th></tr></thead>
+              <thead><tr><th>الخامة</th><th>الكمية المطلوبة</th><th>المتاح</th></tr></thead>
               <tbody>
                 {recipe.map(r => {
                   const m = matById[r.material_id]
@@ -283,11 +283,11 @@ function Produce({ product, recipe, matById, onClose }) {
             </table>
           </div>
         )}
-        <label>ملاحظة<input value={note} onChange={e => setNote(e.target.value)} placeholder="مثلاً: أوردر منى" /></label>
+        <label>ملاحظة<input value={note} onChange={e => setNote(e.target.value)} placeholder="مثال: طلب العميلة منى" /></label>
         {error && <div className="alert pre">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !(n > 0) || !recipe.length}>{busy ? 'جاري الصرف…' : 'صرف الخامات'}</button>
+          <button className="btn primary" disabled={busy || !(n > 0) || !recipe.length}>{busy ? 'جارٍ الصرف…' : 'صرف الخامات'}</button>
         </div>
       </form>
     </Modal>

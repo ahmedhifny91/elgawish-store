@@ -11,9 +11,9 @@ export default function InvoiceOpener({ code }) {
       .then(r => r.json())
       .then(d => {
         if (d.url) { setUrl(d.url); window.location.replace(d.url) }
-        else setError(d.error || 'الفاتورة مش متاحة')
+        else setError(d.error || 'الفاتورة غير متاحة')
       })
-      .catch(() => setError('حصلت مشكلة في الاتصال، جرّب تاني'))
+      .catch(() => setError('تعذّر الاتصال، يرجى المحاولة مرة أخرى'))
   }, [code])
 
   return (
@@ -27,8 +27,8 @@ export default function InvoiceOpener({ code }) {
         ) : (
           <>
             <div className="spinner" style={{ margin: '10px auto' }} />
-            <h3>جاري فتح الفاتورة…</h3>
-            {url && <a className="btn primary block" href={url}>افتح الفاتورة</a>}
+            <h3>جارٍ فتح الفاتورة…</h3>
+            {url && <a className="btn primary block" href={url}>فتح الفاتورة</a>}
           </>
         )}
       </div>

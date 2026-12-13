@@ -22,7 +22,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
 
   async function download() {
     setBusy('dl'); setMsg('')
-    try { downloadFile(await makePdf()) } catch (e) { setMsg('حصلت مشكلة في عمل الـ PDF: ' + e.message) }
+    try { downloadFile(await makePdf()) } catch (e) { setMsg('تعذّر إنشاء ملف PDF: ' + e.message) }
     setBusy('')
   }
 
@@ -31,8 +31,8 @@ export default function Invoice({ order: o, items, payments, customer, settings,
       <div className="invoice-toolbar no-print">
         <button className="btn ghost" onClick={onClose}>← رجوع</button>
         <div className="grow" />
-        {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المحل</button>}
-        <button className="btn primary" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جاري التجهيز…' : '⬇️ تحميل PDF'}</button>
+        {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المتجر</button>}
+        <button className="btn primary" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جارٍ التجهيز…' : '⬇️ تحميل PDF'}</button>
         <button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>
       </div>
       {msg && <div className="invoice-msg no-print">{msg}</div>}
@@ -55,7 +55,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
           </div>
           <div className="inv-meta">
             <div><span>التاريخ</span><b>{fmtDate(o.order_date)}</b></div>
-            {o.due_date && <div><span>التسليم</span><b>{fmtDate(o.due_date)}</b></div>}
+            {o.due_date && <div><span>موعد التسليم</span><b>{fmtDate(o.due_date)}</b></div>}
             <div><span>الحالة</span><b>{STATUS[o.status].label}</b></div>
           </div>
         </div>
@@ -64,11 +64,11 @@ export default function Invoice({ order: o, items, payments, customer, settings,
           <div className="inv-label">العميل</div>
           <div className="bold">{customer?.name || '—'}</div>
           {customer?.phone && <div dir="ltr" style={{ textAlign: 'right' }}>{customer.phone}</div>}
-          <div>{o.delivery_method === 'pickup' ? 'استلام من المحل' : (o.delivery_address || 'توصيل')}</div>
+          <div>{o.delivery_method === 'pickup' ? 'استلام من المتجر' : (o.delivery_address || 'توصيل')}</div>
         </div>
 
         <table className="inv-table">
-          <thead><tr><th>#</th><th>الصنف</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
           <tbody>
             {items.map((i, n) => (
               <tr key={i.id}>
@@ -98,7 +98,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
             {Number(o.discount) > 0 && <div><span>الخصم</span><span>-{money(o.discount)}</span></div>}
             <div className="inv-grand"><span>الإجمالي</span><span>{money(o.total)}</span></div>
             <div><span>المدفوع</span><span>{money(o.paid)}</span></div>
-            <div className="inv-rem"><span>الباقي</span><span>{rem > 0 ? money(rem) : 'خالص ✓'}</span></div>
+            <div className="inv-rem"><span>المتبقي</span><span>{rem > 0 ? money(rem) : 'مسدَّد بالكامل ✓'}</span></div>
           </div>
         </div>
 
@@ -126,14 +126,14 @@ function SettingsForm({ settings, onClose, onSaved }) {
   return (
     <div className="overlay no-print" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <form className="modal form" onSubmit={save}>
-        <div className="modal-head"><h3>بيانات المحل في الفاتورة</h3><button type="button" className="icon-btn" onClick={onClose}>✕</button></div>
-        <label>اسم المحل<input value={f.store_name} onChange={set('store_name')} required /></label>
+        <div className="modal-head"><h3>بيانات المتجر في الفاتورة</h3><button type="button" className="icon-btn" onClick={onClose}>✕</button></div>
+        <label>اسم المتجر<input value={f.store_name} onChange={set('store_name')} required /></label>
         <div className="two even">
-          <label>التليفون / واتساب<input value={f.phone} onChange={set('phone')} dir="ltr" /></label>
+          <label>الهاتف / واتساب<input value={f.phone} onChange={set('phone')} dir="ltr" /></label>
           <label>العنوان<input value={f.address} onChange={set('address')} /></label>
         </div>
-        <label>انستجرام / فيسبوك<input value={f.social} onChange={set('social')} placeholder="@elgawish.store" dir="ltr" /></label>
-        <label>رسالة آخر الفاتورة<input value={f.invoice_footer} onChange={set('invoice_footer')} /></label>
+        <label>إنستجرام / فيسبوك<input value={f.social} onChange={set('social')} placeholder="@elgawish.store" dir="ltr" /></label>
+        <label>رسالة ختام الفاتورة<input value={f.invoice_footer} onChange={set('invoice_footer')} /></label>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>

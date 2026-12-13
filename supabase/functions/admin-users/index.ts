@@ -29,11 +29,11 @@ Deno.serve(async (req) => {
 
   const token = (req.headers.get('Authorization') || '').replace('Bearer ', '')
   const { data: who, error: whoErr } = await admin.auth.getUser(token)
-  if (whoErr || !who.user) return json({ error: 'لازم تسجل دخول' }, 401)
+  if (whoErr || !who.user) return json({ error: 'يجب تسجيل الدخول أولاً' }, 401)
   const { data: me } = await admin.from('profiles').select('is_owner, permissions').eq('id', who.user.id).maybeSingle()
   const iAmOwner = Boolean(me?.is_owner)
   const myPerms: string[] = iAmOwner ? ALL_PERMS : (me?.permissions || [])
-  if (!myPerms.includes('users.manage')) return json({ error: 'الصفحة دي للمالك أو لمن عنده صلاحية إدارة المستخدمين' }, 403)
+  if (!myPerms.includes('users.manage')) return json({ error: 'هذه الصفحة متاحة للمالك أو لمن لديه صلاحية إدارة المستخدمين' }, 403)
 
   // صلاحيات مسموح أديها: المالك أي حاجة، غيره اللي عنده بس
   const cleanPerms = (list: unknown) =>
@@ -70,14 +70,14 @@ Deno.serve(async (req) => {
       const username = String(body.username || '').trim().toLowerCase()
       const password = String(body.password || '')
       const full_name = String(body.full_name || '').trim() || username
-      if (!username) return json({ error: 'اكتب اسم المستخدم' }, 400)
-      if (password.length < 6) return json({ error: 'كلمة السر لازم ٦ حروف على الأقل' }, 400)
+      if (!username) return json({ error: 'يرجى إدخال اسم المستخدم' }, 400)
+      if (password.length < 6) return json({ error: 'يجب ألا تقل كلمة المرور عن ٦ أحرف' }, 400)
       const email = username.includes('@') ? username : `${username}@${LOGIN_DOMAIN}`
       const { data, error } = await admin.auth.admin.createUser({
         email, password, email_confirm: true, user_metadata: { full_name },
       })
       if (error) {
-        if (/already|registered|exists/i.test(error.message)) return json({ error: 'اسم المستخدم ده موجود قبل كده' }, 400)
+        if (/already|registered|exists/i.test(error.message)) return json({ error: 'اسم المستخدم مسجّل مسبقاً' }, 400)
         throw error
       }
       const { error: pErr } = await admin.from('profiles').upsert({
@@ -93,10 +93,10 @@ Deno.serve(async (req) => {
     if (!id) return json({ error: 'مستخدم غير معروف' }, 400)
     const { data: target } = await admin.from('profiles').select('is_owner').eq('id', id).maybeSingle()
     const isSelf = id === who.user.id
-    if (target?.is_owner && !iAmOwner) return json({ error: 'محدش يقدر يعدّل حساب المالك غيره' }, 403)
+    if (target?.is_owner && !iAmOwner) return json({ error: 'لا يمكن تعديل حساب المالك إلا بواسطته' }, 403)
 
     if (action === 'set_password') {
-      if (String(body.password || '').length < 6) return json({ error: 'كلمة السر لازم ٦ حروف على الأقل' }, 400)
+      if (String(body.password || '').length < 6) return json({ error: 'يجب ألا تقل كلمة المرور عن ٦ أحرف' }, 400)
       const { error } = await admin.auth.admin.updateUserById(id, { password: body.password })
       if (error) throw error
       return json({ ok: true })
@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
       if (typeof body.full_name === 'string') patch.full_name = body.full_name.trim()
       if (typeof body.job_title === 'string' && !target?.is_owner) patch.job_title = body.job_title.trim()
       if (Array.isArray(body.permissions) && !target?.is_owner) {
-        if (isSelf) return json({ error: 'مينفعش تعدّل صلاحياتك بنفسك' }, 400)
+        if (isSelf) return json({ error: 'لا يمكنك تعديل صلاحياتك بنفسك' }, 400)
         patch.permissions = cleanPerms(body.permissions)
       }
       const { error } = await admin.from('profiles').update(patch).eq('id', id)
@@ -116,8 +116,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'set_banned' || action === 'delete') {
-      if (isSelf) return json({ error: 'مينفعش تعمل كده لحسابك أنت' }, 400)
-      if (target?.is_owner) return json({ error: 'مينفعش توقف أو تحذف المالك' }, 400)
+      if (isSelf) return json({ error: 'لا يمكن تنفيذ هذا الإجراء على حسابك' }, 400)
+      if (target?.is_owner) return json({ error: 'لا يمكن إيقاف حساب المالك أو حذفه' }, 400)
       const { error } = action === 'delete'
         ? await admin.auth.admin.deleteUser(id)
         : await admin.auth.admin.updateUserById(id, { ban_duration: body.banned ? '876000h' : 'none' })

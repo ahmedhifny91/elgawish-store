@@ -46,11 +46,11 @@ export default function Materials({ can }) {
     <div>
       <div className="page-head">
         <div>
-          <h1>الخامات والمخزن</h1>
+          <h1>الخامات والمخزون</h1>
           <div className="muted">
             {rows.filter(r => r.active).length} خامة
-            {lowCount > 0 && <span className="warn-inline"> · ⚠️ {lowCount} قربت تخلص</span>}
-            {canCost && <> · قيمة المخزن {money(stockValue)}</>}
+            {lowCount > 0 && <span className="warn-inline"> · ⚠️ {lowCount} على وشك النفاد</span>}
+            {canCost && <> · قيمة المخزون {money(stockValue)}</>}
           </div>
         </div>
         {canEdit && <div className="actions"><button className="btn primary" onClick={() => setModal({ type: 'edit', material: null })}>+ خامة جديدة</button></div>}
@@ -58,8 +58,8 @@ export default function Materials({ can }) {
 
       <div className="filters">
         <input className="search" placeholder="ابحث باسم الخامة أو النوع…" value={q} onChange={e => setQ(e.target.value)} />
-        <label className="check"><input type="checkbox" checked={onlyLow} onChange={e => setOnlyLow(e.target.checked)} /><span>الناقص بس</span></label>
-        <label className="check"><input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} /><span>المخفي</span></label>
+        <label className="check"><input type="checkbox" checked={onlyLow} onChange={e => setOnlyLow(e.target.checked)} /><span>الناقص فقط</span></label>
+        <label className="check"><input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} /><span>عرض المخفي</span></label>
       </div>
 
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
@@ -67,7 +67,7 @@ export default function Materials({ can }) {
       {loading ? <div className="spinner" /> : filtered.length === 0 ? (
         <div className="card empty">
           <div className="big-icon">🧵</div>
-          <p className="muted">{rows.length ? 'مفيش خامات بالشروط دي' : 'لسه مفيش خامات. ابدأ بإضافة أول خامة بالكمية وسعر الشراء.'}</p>
+          <p className="muted">{rows.length ? 'لا توجد خامات مطابقة' : 'لا توجد خامات بعد. ابدأ بإضافة أول خامة مع الكمية وسعر الشراء.'}</p>
         </div>
       ) : (
         <div className="list">
@@ -83,14 +83,14 @@ export default function Materials({ can }) {
                 <div className="grow">
                   <div className="bold">{m.name} {m.category && <span className="badge soft">{m.category}</span>} {!m.active && <span className="badge gray">مخفية</span>}</div>
                   <div className="muted small">
-                    {isLow(m) ? <span className="warn-inline">⚠️ قربت تخلص · </span> : null}
+                    {isLow(m) ? <span className="warn-inline">⚠️ على وشك النفاد · </span> : null}
                     {packLabel(m) && <>{packLabel(m)} · </>}حد التنبيه: {num(m.min_quantity, 3)} {m.unit}
                     {m.supplier && <> · المورد: {m.supplier}</>}
                   </div>
                   {canCost && c && (
                     <div className="small">
                       متوسط التكلفة: <b>{money(c.avg_cost)}</b> / {m.unit}
-                      {Number(c.last_cost) !== Number(c.avg_cost) && <span className="muted"> · آخر شراء {money(c.last_cost)}</span>}
+                      {Number(c.last_cost) !== Number(c.avg_cost) && <span className="muted"> · آخر سعر شراء {money(c.last_cost)}</span>}
                       <span className="muted"> · القيمة {money(Number(m.quantity) * Number(c.avg_cost))}</span>
                     </div>
                   )}
@@ -101,7 +101,7 @@ export default function Materials({ can }) {
                     <button className="btn ghost small" onClick={() => setModal({ type: 'use', material: m })}>− صرف</button>
                     <button className="btn ghost small" onClick={() => setModal({ type: 'adjust', material: m })}>جرد</button>
                   </>}
-                  <button className="icon-btn" title="الحركات" onClick={() => setModal({ type: 'history', material: m })}>📋</button>
+                  <button className="icon-btn" title="سجل الحركات" onClick={() => setModal({ type: 'history', material: m })}>📋</button>
                   {canEdit && <button className="icon-btn" title="تعديل" onClick={() => setModal({ type: 'edit', material: m })}>✏️</button>}
                 </div>
               </div>
@@ -137,7 +137,7 @@ function UnitPicker({ options, value, onChange }) {
         <button type="button" key={u} className={'chip' + (!typing && value === u ? ' on' : '')} onClick={() => { setTyping(false); onChange(u) }}>{u}</button>
       ))}
       <button type="button" className={'chip' + (typing ? ' on' : '')} onClick={() => { setTyping(true); onChange('') }}>أخرى…</button>
-      {typing && <input className="chip-input" value={value} onChange={e => onChange(e.target.value)} placeholder="اكتب الوحدة" autoFocus required />}
+      {typing && <input className="chip-input" value={value} onChange={e => onChange(e.target.value)} placeholder="أدخل الوحدة" autoFocus required />}
     </div>
   )
 }
@@ -146,24 +146,24 @@ export function UnitFields({ f, setF }) {
   const setPack = pu => setF({ ...f, purchase_unit: pu, purchase_factor: KNOWN_FACTOR[`${f.unit}|${pu}`] ?? f.purchase_factor })
   return (
     <div className="sub-box">
-      <div className="field-label">بتستخدمها بالـ (وحدة الاستخدام) *</div>
+      <div className="field-label">وحدة الاستخدام *</div>
       <UnitPicker options={USE_UNITS} value={f.unit} onChange={u => setF({ ...f, unit: u,
         purchase_factor: KNOWN_FACTOR[`${u}|${f.purchase_unit}`] ?? f.purchase_factor })} />
       <label className="check">
         <input type="checkbox" checked={f.has_pack} onChange={e => setF({ ...f, has_pack: e.target.checked })} />
-        <span>بنشتريها بعبوة مختلفة (كيس، لفة، كيلو، باكو…)</span>
+        <span>تُشترى بعبوة مختلفة (كيس، لفة، كيلو، باكو…)</span>
       </label>
       {f.has_pack && (
         <>
-          <div className="field-label">بتشتريها بالـ (العبوة)</div>
+          <div className="field-label">وحدة الشراء (العبوة)</div>
           <UnitPicker options={PACK_UNITS.filter(u => u !== f.unit)} value={f.purchase_unit} onChange={setPack} />
-          <label>الـ{f.purchase_unit || 'عبوة'} فيها كام {f.unit || 'وحدة'}؟
+          <label>عدد {f.unit || 'الوحدات'} في {f.purchase_unit || 'العبوة'}
             <input value={f.purchase_factor} onChange={e => setF({ ...f, purchase_factor: e.target.value })} inputMode="decimal" placeholder="100" required />
           </label>
         </>
       )}
       {f.has_pack && parseNum(f.purchase_factor) > 0 && f.purchase_unit && (
-        <div className="muted small">يعني الـ{f.purchase_unit} الواحد = {num(parseNum(f.purchase_factor), 3)} {f.unit}. هتشتري بالـ{f.purchase_unit} وتصرف بالـ{f.unit}.</div>
+        <div className="muted small">أي أن {f.purchase_unit} الواحد = {num(parseNum(f.purchase_factor), 3)} {f.unit}. يتم الشراء بـ{f.purchase_unit} والصرف بـ{f.unit}.</div>
       )}
     </div>
   )
@@ -192,8 +192,8 @@ function MaterialForm({ material, cost, canCost, categories, onClose }) {
 
   async function save(e) {
     e.preventDefault(); setError('')
-    if (!f.unit.trim()) return setError('اختار وحدة الاستخدام')
-    if (f.has_pack && (!f.purchase_unit.trim() || !(factor > 0))) return setError('اختار العبوة واكتب فيها كام ' + f.unit)
+    if (!f.unit.trim()) return setError('يرجى اختيار وحدة الاستخدام')
+    if (f.has_pack && (!f.purchase_unit.trim() || !(factor > 0))) return setError('يرجى اختيار العبوة وإدخال عدد ' + f.unit + ' فيها')
     setBusy(true)
     const payload = {
       name: f.name.trim(), category: f.category.trim() || null, unit: f.unit.trim() || 'قطعة',
@@ -232,7 +232,7 @@ function MaterialForm({ material, cost, canCost, categories, onClose }) {
     <Modal title={isNew ? 'خامة جديدة' : `تعديل: ${material.name}`} onClose={() => onClose(false)}>
       <form className="form" onSubmit={save}>
         <div className="two even">
-          <label>اسم الخامة *<input value={f.name} onChange={set('name')} required autoFocus placeholder="مثلاً: شمع صويا" /></label>
+          <label>اسم الخامة *<input value={f.name} onChange={set('name')} required autoFocus placeholder="مثال: شمع صويا" /></label>
           <label>النوع / التصنيف
             <input value={f.category} onChange={set('category')} list="mat-cats" placeholder="شمع، خشب، ورد، تغليف…" />
             <datalist id="mat-cats">{categories.map(c => <option key={c} value={c} />)}</datalist>
@@ -240,22 +240,22 @@ function MaterialForm({ material, cost, canCost, categories, onClose }) {
         </div>
         <UnitFields f={f} setF={setF} />
         <div className="two even">
-          <label>نبّهني لما الكمية توصل لـ ({f.unit})<input value={f.min_quantity} onChange={set('min_quantity')} inputMode="decimal" placeholder="0" /></label>
+          <label>التنبيه عند وصول الكمية إلى ({f.unit})<input value={f.min_quantity} onChange={set('min_quantity')} inputMode="decimal" placeholder="0" /></label>
           <label>المورد<input value={f.supplier} onChange={set('supplier')} /></label>
         </div>
         <div className="sub-box">
-          <div className="bold small">الكمية الموجودة عندك دلوقتي{canCost ? ' وسعرها' : ''}{isNew ? ' (اختياري)' : ''}</div>
+          <div className="bold small">الكمية المتوفرة حالياً{canCost ? ' وسعرها' : ''}{isNew ? ' (اختياري)' : ''}</div>
           <PurchaseInputs material={tmp} v={opening} setV={setOpening} noPrice={!canCost} />
           {!isNew && !isNaN(editQty) && editQty !== Number(material.quantity) && (
-            <div className="muted small">فرق الكمية ({editQty > Number(material.quantity) ? '+' : ''}{num(editQty - Number(material.quantity), 3)} {f.unit}) هيتسجل في سجل الحركات كتعديل.</div>
+            <div className="muted small">فرق الكمية ({editQty > Number(material.quantity) ? '+' : ''}{num(editQty - Number(material.quantity), 3)} {f.unit}) سيُسجَّل في سجل الحركات كتعديل.</div>
           )}
         </div>
         <label>ملاحظات<textarea rows="2" value={f.notes} onChange={set('notes')} /></label>
-        {!isNew && <label className="check"><input type="checkbox" checked={!f.active} onChange={e => setF({ ...f, active: !e.target.checked })} /><span>إخفاء الخامة (مبقيناش بنستخدمها)</span></label>}
+        {!isNew && <label className="check"><input type="checkbox" checked={!f.active} onChange={e => setF({ ...f, active: !e.target.checked })} /><span>إخفاء الخامة (لم تعد مستخدمة)</span></label>}
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>إلغاء</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
           {!isNew && <button type="button" className="btn ghost danger-text" onClick={remove} style={{ marginInlineEnd: 'auto' }}>حذف</button>}
         </div>
       </form>
@@ -304,7 +304,7 @@ export function PurchaseInputs({ material: m, v, setV, compact = false, noPrice 
       </div>
       {!noPrice && c.baseQty > 0 && !isNaN(c.total) && (
         <div className="calc">
-          هيدخل المخزن <b>{num(c.baseQty, 3)} {m.unit}</b> · الإجمالي <b>{money(c.total)}</b> · تكلفة ال{m.unit} <b>{money(c.unitCost)}</b>
+          سيُضاف إلى المخزون <b>{num(c.baseQty, 3)} {m.unit}</b> · الإجمالي <b>{money(c.total)}</b> · تكلفة {m.unit} <b>{money(c.unitCost)}</b>
         </div>
       )}
     </>
@@ -340,7 +340,7 @@ function PurchaseForm({ material, onClose }) {
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !(c.baseQty > 0) || isNaN(c.unitCost)}>{busy ? 'جاري الحفظ…' : 'تسجيل الشراء'}</button>
+          <button className="btn primary" disabled={busy || !(c.baseQty > 0) || isNaN(c.unitCost)}>{busy ? 'جارٍ الحفظ…' : 'تسجيل الشراء'}</button>
         </div>
       </form>
     </Modal>
@@ -364,7 +364,7 @@ function UseForm({ material, onClose }) {
   }
 
   return (
-    <Modal title={`صرف من المخزن: ${material.name}`} onClose={() => onClose(false)}>
+    <Modal title={`صرف من المخزون: ${material.name}`} onClose={() => onClose(false)}>
       <form className="form" onSubmit={save}>
         <div className="muted small">المتاح: {num(material.quantity, 3)} {material.unit}</div>
         <label>الكمية المصروفة *
@@ -379,12 +379,12 @@ function UseForm({ material, onClose }) {
           </div>
         </label>
         {mode === 'pack' && q > 0 && <div className="muted small">= {num(q, 3)} {material.unit}</div>}
-        {q > Number(material.quantity) && <div className="warn small">الكمية أكبر من المتاح في المخزن</div>}
-        <label>الصرف لإيه؟<input value={note} onChange={e => setNote(e.target.value)} placeholder="مثلاً: أوردر منى، تالف…" /></label>
+        {q > Number(material.quantity) && <div className="warn small">الكمية تتجاوز المتاح في المخزون</div>}
+        <label>سبب الصرف<input value={note} onChange={e => setNote(e.target.value)} placeholder="مثال: طلب العميلة منى، تالف…" /></label>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !(q > 0)}>{busy ? 'جاري الحفظ…' : 'صرف'}</button>
+          <button className="btn primary" disabled={busy || !(q > 0)}>{busy ? 'جارٍ الحفظ…' : 'صرف'}</button>
         </div>
       </form>
     </Modal>
@@ -409,14 +409,14 @@ function AdjustForm({ material, onClose }) {
   return (
     <Modal title={`جرد: ${material.name}`} onClose={() => onClose(false)}>
       <form className="form" onSubmit={save}>
-        <div className="muted small">المسجل في السيستم: {num(material.quantity, 3)} {material.unit}. اكتب الكمية اللي عدّيتها فعلاً.</div>
+        <div className="muted small">الكمية المسجّلة في النظام: {num(material.quantity, 3)} {material.unit}. أدخل الكمية الفعلية بعد العد.</div>
         <label>الكمية الفعلية ({material.unit})<input value={qty} onChange={e => setQty(e.target.value)} inputMode="decimal" required autoFocus /></label>
         {!isNaN(q) && diff !== 0 && <div className="calc">الفرق: <b>{diff > 0 ? '+' : ''}{num(diff, 3)} {material.unit}</b></div>}
         <label>السبب<input value={note} onChange={e => setNote(e.target.value)} placeholder="جرد، تالف، هالك…" /></label>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={() => onClose(false)}>إلغاء</button>
-          <button className="btn primary" disabled={busy || isNaN(q) || diff === 0}>{busy ? 'جاري الحفظ…' : 'حفظ الجرد'}</button>
+          <button className="btn primary" disabled={busy || isNaN(q) || diff === 0}>{busy ? 'جارٍ الحفظ…' : 'حفظ الجرد'}</button>
         </div>
       </form>
     </Modal>
@@ -443,7 +443,7 @@ function History({ material, canCost, onClose }) {
 
   return (
     <Modal title={`حركات: ${material.name}`} onClose={onClose} wide>
-      {!rows ? <div className="spinner" /> : rows.length === 0 ? <p className="muted">مفيش حركات لسه.</p> : (
+      {!rows ? <div className="spinner" /> : rows.length === 0 ? <p className="muted">لا توجد حركات بعد.</p> : (
         <div className="table-wrap">
           <table className="table">
             <thead><tr><th>التاريخ</th><th>النوع</th><th>الكمية</th><th>الرصيد</th>{canCost && <th>السعر</th>}<th>ملاحظة</th></tr></thead>

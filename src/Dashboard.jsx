@@ -75,24 +75,24 @@ export default function Dashboard({ me, can, go }) {
   const followUp = orders.filter(o => isOverdue(o) || o.status === 'ready' || (o.due_date && o.due_date <= soon))
 
   const tiles = [
-    can('customers.view') && { icon: '👥', label: 'العملاء', value: num(d.customers, 0), sub: `+${num(d.newCustomers, 0)} الشهر ده`, to: 'customers' },
-    can('orders.view') && { icon: '📦', label: 'أوردرات شغّالة', value: num(orders.length, 0), sub: overdue.length ? `⏰ ${overdue.length} متأخر` : `${num(d.monthOrders, 0)} أوردر الشهر ده`, warn: overdue.length > 0, to: 'orders' },
-    can('orders.view') && { icon: '💵', label: 'فلوس هتتحصّل', value: money(toCollect), sub: 'باقي حساب الأوردرات', to: 'orders' },
-    can('accounts.view') && { icon: '📈', label: 'تحصيلات الشهر', value: money(d.monthIn || 0), sub: 'عرابين وباقي حساب', to: 'accounts' },
+    can('customers.view') && { icon: '👥', label: 'العملاء', value: num(d.customers, 0), sub: `+${num(d.newCustomers, 0)} هذا الشهر`, to: 'customers' },
+    can('orders.view') && { icon: '📦', label: 'طلبات جارية', value: num(orders.length, 0), sub: overdue.length ? `⏰ ${overdue.length} متأخر` : `${num(d.monthOrders, 0)} طلب هذا الشهر`, warn: overdue.length > 0, to: 'orders' },
+    can('orders.view') && { icon: '💵', label: 'مستحقات التحصيل', value: money(toCollect), sub: 'المتبقي على الطلبات', to: 'orders' },
+    can('accounts.view') && { icon: '📈', label: 'تحصيلات الشهر', value: money(d.monthIn || 0), sub: 'العربون وسداد المتبقي', to: 'accounts' },
     can('accounts.view') && (() => { const net = (d.monthIn || 0) - (d.monthPurch || 0) - (d.monthExpenses || 0)
-      return { icon: net >= 0 ? '💰' : '📉', label: 'صافي ربح الشهر', value: money(net), sub: net >= 0 ? '▲ الإيرادات − المصروفات' : '▼ المصروفات أكتر من الإيرادات', warn: net < 0, to: 'accounts' } })(),
-    can('materials.view') && { icon: '🧵', label: 'الخامات', value: num(mats.length, 0), sub: low.length ? `⚠️ ${low.length} قربت تخلص` : '✓ المخزن تمام', warn: low.length > 0, to: 'materials' },
-    can('materials.view') && { icon: '🏷️', label: 'المنتجات', value: num(d.products, 0), sub: 'منتج متسعّر', to: 'products' },
-    can('materials.cost') && { icon: '💼', label: 'قيمة المخزن', value: money(stockValue), sub: 'بسعر التكلفة', to: 'materials' },
+      return { icon: net >= 0 ? '💰' : '📉', label: 'صافي ربح الشهر', value: money(net), sub: net >= 0 ? '▲ الإيرادات − المصروفات' : '▼ المصروفات تتجاوز الإيرادات', warn: net < 0, to: 'accounts' } })(),
+    can('materials.view') && { icon: '🧵', label: 'الخامات', value: num(mats.length, 0), sub: low.length ? `⚠️ ${low.length} على وشك النفاد` : '✓ المخزون كافٍ', warn: low.length > 0, to: 'materials' },
+    can('materials.view') && { icon: '🏷️', label: 'المنتجات', value: num(d.products, 0), sub: 'منتج مسعّر', to: 'products' },
+    can('materials.cost') && { icon: '💼', label: 'قيمة المخزون', value: money(stockValue), sub: 'بسعر التكلفة', to: 'materials' },
     can('materials.cost') && { icon: '🧾', label: 'مشتريات الشهر', value: money(monthPurchasesTotal), sub: `${monthPurchases.length} فاتورة`, to: 'purchases' },
   ].filter(Boolean)
 
   const actions = [
-    can('orders.edit') && { label: '+ أوردر جديد', to: 'new-order' },
+    can('orders.edit') && { label: '+ طلب جديد', to: 'new-order' },
     can('customers.edit') && { label: '+ عميل جديد', to: 'customers' },
     can('materials.edit') && { label: '+ فاتورة مشتريات', to: 'purchases' },
-    can('materials.edit') && { label: '+ خامة', to: 'materials' },
-    can('materials.edit') && { label: '+ منتج', to: 'products' },
+    can('materials.edit') && { label: '+ خامة جديدة', to: 'materials' },
+    can('materials.edit') && { label: '+ منتج جديد', to: 'products' },
   ].filter(Boolean)
 
   return (
@@ -100,8 +100,8 @@ export default function Dashboard({ me, can, go }) {
       <div className="dash-hero">
         <div>
           <div className="dash-date">{today}</div>
-          <h1>{greeting()} يا {me.full_name} 👋</h1>
-          <div className="dash-sub">ده ملخص الجاويش النهارده</div>
+          <h1>{greeting()}، {me.full_name} 👋</h1>
+          <div className="dash-sub">ملخص أداء الجاويش اليوم</div>
         </div>
         {actions.length > 0 && (
           <div className="dash-actions">
@@ -123,8 +123,8 @@ export default function Dashboard({ me, can, go }) {
       <div className="dash-grid">
         {can('materials.view') && (
           <section className="card panel">
-            <div className="panel-head"><h3>⚠️ خامات محتاجة تتشري</h3><button className="link" onClick={() => go('materials')}>كل الخامات ←</button></div>
-            {low.length === 0 ? <div className="panel-empty">✓ مفيش خامات ناقصة</div> : (
+            <div className="panel-head"><h3>⚠️ خامات تحتاج إلى إعادة شراء</h3><button className="link" onClick={() => go('materials')}>جميع الخامات ←</button></div>
+            {low.length === 0 ? <div className="panel-empty">✓ لا توجد خامات ناقصة</div> : (
               <ul className="panel-list">
                 {low.slice(0, 6).map(m => {
                   const pct = Math.max(0, Math.min(100, Number(m.quantity) / Number(m.min_quantity) * 100))
@@ -136,7 +136,7 @@ export default function Dashboard({ me, can, go }) {
                       </div>
                       <div className="small left">
                         <b>{num(m.quantity, 2)}</b> {m.unit}
-                        <div className="muted">الحد {num(m.min_quantity, 2)}</div>
+                        <div className="muted">الحد الأدنى {num(m.min_quantity, 2)}</div>
                       </div>
                     </li>
                   )
@@ -148,8 +148,8 @@ export default function Dashboard({ me, can, go }) {
 
         {can('orders.view') && (
           <section className="card panel">
-            <div className="panel-head"><h3>📦 أوردرات محتاجة متابعة</h3><button className="link" onClick={() => go('orders')}>كل الأوردرات ←</button></div>
-            {followUp.length === 0 ? <div className="panel-empty">✓ مفيش أوردرات متأخرة أو قربت</div> : (
+            <div className="panel-head"><h3>📦 طلبات تحتاج إلى متابعة</h3><button className="link" onClick={() => go('orders')}>جميع الطلبات ←</button></div>
+            {followUp.length === 0 ? <div className="panel-empty">✓ لا توجد طلبات متأخرة أو قريبة الموعد</div> : (
               <ul className="panel-list">
                 {followUp.slice(0, 7).map(o => (
                   <li key={o.id}>
@@ -158,10 +158,10 @@ export default function Dashboard({ me, can, go }) {
                       <div className="bold">{d.custNames?.[o.customer_id] || 'بدون عميل'}</div>
                       <div className="small">
                         <span className={'status s-' + o.status} style={{ marginInlineStart: 0 }}>{STATUS[o.status].icon} {STATUS[o.status].label}</span>
-                        {o.due_date && <span className={isOverdue(o) ? 'neg bold' : 'muted'}> {isOverdue(o) ? '⏰ متأخر' : o.due_date === todayStr ? '📅 النهارده' : '📅 ' + shortDate(o.due_date)}</span>}
+                        {o.due_date && <span className={isOverdue(o) ? 'neg bold' : 'muted'}> {isOverdue(o) ? '⏰ متأخر' : o.due_date === todayStr ? '📅 اليوم' : '📅 ' + shortDate(o.due_date)}</span>}
                       </div>
                     </div>
-                    {remaining(o) > 0 && <div className="small warn-inline">باقي {money(remaining(o))}</div>}
+                    {remaining(o) > 0 && <div className="small warn-inline">متبقٍ {money(remaining(o))}</div>}
                   </li>
                 ))}
               </ul>

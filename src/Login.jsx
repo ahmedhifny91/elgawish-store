@@ -12,7 +12,7 @@ export default function Login() {
     setBusy(true); setError('')
     const { error } = await supabase.auth.signInWithPassword({ email: toEmail(login), password })
     setBusy(false)
-    if (error) setError('اسم المستخدم أو كلمة السر غلط')
+    if (error) setError('اسم المستخدم أو كلمة المرور غير صحيحة')
   }
 
   return (
@@ -23,11 +23,11 @@ export default function Login() {
         <label>اسم المستخدم
           <input value={login} onChange={e => setLogin(e.target.value)} autoComplete="username" dir="ltr" required autoFocus />
         </label>
-        <label>كلمة السر
+        <label>كلمة المرور
           <input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" dir="ltr" required />
         </label>
         {error && <div className="alert">{error}</div>}
-        <button className="btn primary block" disabled={busy}>{busy ? 'جاري الدخول…' : 'دخول'}</button>
+        <button className="btn primary block" disabled={busy}>{busy ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}</button>
       </form>
     </div>
   )

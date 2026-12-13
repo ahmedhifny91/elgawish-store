@@ -38,15 +38,15 @@ export default function Purchases({ can }) {
       <div className="page-head">
         <div>
           <h1>فواتير المشتريات</h1>
-          {canCost && <div className="muted">مشتريات الشهر ده: {money(monthTotal)}</div>}
+          {canCost && <div className="muted">مشتريات هذا الشهر: {money(monthTotal)}</div>}
         </div>
         {canEdit && <div className="actions"><button className="btn primary" onClick={() => setCreating(true)}>+ فاتورة مشتريات</button></div>}
       </div>
 
       {!canCost ? (
-        <div className="card empty"><div className="big-icon">🧾</div><p className="muted">تقدر تسجل فواتير جديدة، لكن مش عندك صلاحية تشوف الأسعار والفواتير القديمة.</p></div>
+        <div className="card empty"><div className="big-icon">🧾</div><p className="muted">يمكنك تسجيل فواتير جديدة، لكن ليست لديك صلاحية عرض الأسعار والفواتير السابقة.</p></div>
       ) : loading ? <div className="spinner" /> : invoices.length === 0 ? (
-        <div className="card empty"><div className="big-icon">🧾</div><p className="muted">لسه مفيش فواتير مشتريات. لما تشتري خامات سجّلها هنا وهتدخل المخزن على طول.</p></div>
+        <div className="card empty"><div className="big-icon">🧾</div><p className="muted">لا توجد فواتير مشتريات بعد. عند شراء خامات سجّلها هنا لتُضاف إلى المخزون مباشرة.</p></div>
       ) : (
         <div className="list">
           {invoices.map(i => (
@@ -132,13 +132,13 @@ function InvoiceForm({ onClose, onDone }) {
               <div className="line-head">
                 <span className="line-no">{idx + 1}</span>
                 <input className="grow" value={l.name} onChange={e => setName(l.key, e.target.value)} list="all-materials"
-                  placeholder="اختار خامة محفوظة أو اكتب اسم صنف جديد" />
+                  placeholder="اختر خامة محفوظة أو أدخل اسم صنف جديد" />
                 {lines.length > 1 && <button type="button" className="icon-btn" onClick={() => setLines(ls => ls.filter(x => x.key !== l.key))}>✕</button>}
               </div>
               {l.material && packLabel(l.material) && <div className="muted small">{packLabel(l.material)}</div>}
               {isNew && (
                 <>
-                  <div className="new-tag">✨ صنف جديد، هيتضاف للخامات</div>
+                  <div className="new-tag">✨ صنف جديد، سيُضاف إلى الخامات</div>
                   <UnitFields f={l.newItem} setF={ni => update(l.key, { newItem: ni })} />
                 </>
               )}
@@ -146,14 +146,14 @@ function InvoiceForm({ onClose, onDone }) {
             </div>
           )
         })}
-        <button type="button" className="btn ghost" onClick={() => setLines(ls => [...ls, emptyLine()])}>+ صنف تاني</button>
+        <button type="button" className="btn ghost" onClick={() => setLines(ls => [...ls, emptyLine()])}>+ صنف آخر</button>
 
         <label>ملاحظات<input value={head.note} onChange={e => setHead({ ...head, note: e.target.value })} /></label>
         <div className="total-bar">إجمالي الفاتورة: <b>{money(grand)}</b> · {filled.length} صنف</div>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !valid}>{busy ? 'جاري الحفظ…' : 'حفظ الفاتورة'}</button>
+          <button className="btn primary" disabled={busy || !valid}>{busy ? 'جارٍ الحفظ…' : 'حفظ الفاتورة'}</button>
         </div>
       </form>
     </Modal>

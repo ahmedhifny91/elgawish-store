@@ -14,13 +14,13 @@ import Tools from './Tools.jsx'
 const SECTIONS = [
   { id: 'home', label: 'الرئيسية', icon: '🏠', ready: true, perm: '*' },
   { id: 'customers', label: 'العملاء', icon: '👥', ready: true, perm: 'customers.view' },
-  { id: 'materials', label: 'الخامات والمخزن', short: 'الخامات', icon: '🧵', ready: true, perm: 'materials.view' },
+  { id: 'materials', label: 'الخامات والمخزون', short: 'الخامات', icon: '🧵', ready: true, perm: 'materials.view' },
   { id: 'purchases', label: 'فواتير المشتريات', short: 'المشتريات', icon: '🧾', ready: true, perm: ['materials.edit', 'materials.cost'] },
   { id: 'products', label: 'المنتجات والتسعير', short: 'المنتجات', icon: '🏷️', ready: true, perm: 'materials.view' },
   { id: 'tools', label: 'الأدوات والمستهلكات', short: 'الأدوات', icon: '🧰', ready: true, perm: 'materials.cost' },
-  { id: 'orders', label: 'الأوردرات', icon: '📦', ready: true, perm: 'orders.view' },
+  { id: 'orders', label: 'الطلبات', icon: '📦', ready: true, perm: 'orders.view' },
   { id: 'accounts', label: 'الحسابات', icon: '💰', ready: true, perm: ['accounts.view', 'expenses.edit'] },
-  { id: 'users', label: 'المستخدمين', icon: '🔑', ready: true, perm: 'users.manage' },
+  { id: 'users', label: 'المستخدمون', icon: '🔑', ready: true, perm: 'users.manage' },
 ]
 
 export default function Layout({ session }) {
@@ -61,19 +61,19 @@ export default function Layout({ session }) {
         <div className="user-box">
           <div className="bold">{me.full_name}</div>
           <div className="muted small">{me.job_title}</div>
-          <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>خروج</button>
+          <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
         </div>
       </aside>
       <main className="content">
         <header className="topbar">
           <img src="./logo.png" alt="" className="logo-xs" />
           <span className="bold">{current?.label}</span>
-          <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>خروج</button>
+          <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
         </header>
         {!current ? (
           <div className="card empty">
             <div className="big-icon">🔒</div>
-            <p className="muted">لسه مفيش صلاحيات على حسابك. كلّم المالك يحددلك صلاحياتك.</p>
+            <p className="muted">لا توجد صلاحيات مفعّلة على حسابك حتى الآن. يرجى التواصل مع مالك النظام لتحديد صلاحياتك.</p>
           </div>
         ) : current.id === 'home' ? <Dashboard me={me} can={can} go={go} />
           : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
@@ -88,7 +88,7 @@ export default function Layout({ session }) {
             <div className="card empty">
               <div className="big-icon">{current.icon}</div>
               <h3>{current.label}</h3>
-              <p className="muted">القسم ده جاي في الخطوة الجاية إن شاء الله.</p>
+              <p className="muted">هذا القسم قيد التطوير وسيتوفر قريباً.</p>
             </div>
           )}
       </main>

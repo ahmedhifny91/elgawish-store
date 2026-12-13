@@ -7,8 +7,8 @@ const EMPTY = { name: '', phone: '', phone2: '', city: 'أسوان', address: ''
 
 function friendlyError(error) {
   if (!error) return ''
-  if (error.code === '23505') return 'رقم التليفون ده متسجل لعميل تاني بالفعل'
-  return 'حصلت مشكلة: ' + error.message
+  if (error.code === '23505') return 'رقم الهاتف مسجّل بالفعل لعميل آخر'
+  return 'حدث خطأ: ' + error.message
 }
 
 export default function Customers({ can = () => true }) {
@@ -48,7 +48,7 @@ export default function Customers({ can = () => true }) {
   }
 
   function exportCsv() {
-    const head = ['الاسم', 'التليفون', 'تليفون تاني', 'المدينة', 'العنوان', 'ملاحظات', 'تاريخ الإضافة']
+    const head = ['الاسم', 'الهاتف', 'هاتف إضافي', 'المدينة', 'العنوان', 'ملاحظات', 'تاريخ الإضافة']
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
     const lines = [head, ...rows.map(r => [r.name, r.phone, r.phone2, r.city, r.address, r.notes, formatDate(r.created_at)])]
       .map(l => l.map(esc).join(','))
@@ -73,14 +73,14 @@ export default function Customers({ can = () => true }) {
         </div>
       </div>
 
-      <input className="search" placeholder="ابحث بالاسم أو رقم التليفون…" value={q} onChange={e => setQ(e.target.value)} />
+      <input className="search" placeholder="ابحث بالاسم أو رقم الهاتف…" value={q} onChange={e => setQ(e.target.value)} />
 
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
 
       {loading ? <div className="spinner" /> : filtered.length === 0 ? (
         <div className="card empty">
           <div className="big-icon">👥</div>
-          <p className="muted">{rows.length ? 'مفيش نتايج للبحث ده' : 'لسه مفيش عملاء. ابدأ بإضافة أول عميل.'}</p>
+          <p className="muted">{rows.length ? 'لا توجد نتائج مطابقة' : 'لا يوجد عملاء بعد. ابدأ بإضافة أول عميل.'}</p>
         </div>
       ) : (
         <div className="list">
@@ -110,7 +110,7 @@ export default function Customers({ can = () => true }) {
       {importing && <BulkImport onClose={() => setImporting(false)} onDone={() => { setImporting(false); load() }} />}
       {deleting && (
         <Modal title="حذف عميل" onClose={() => setDeleting(null)}>
-          <p>متأكد إنك عاوز تحذف <b>{deleting.name}</b>؟</p>
+          <p>هل أنت متأكد من حذف العميل <b>{deleting.name}</b>؟</p>
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setDeleting(null)}>إلغاء</button>
             <button className="btn danger" onClick={remove}>حذف</button>
@@ -152,20 +152,20 @@ function CustomerForm({ initial, onClose, onSaved }) {
     <Modal title={initial.id ? 'تعديل بيانات العميل' : 'عميل جديد'} onClose={onClose}>
       <form onSubmit={save} className="form">
         <label>الاسم *<input value={f.name} onChange={set('name')} required autoFocus /></label>
-        <label>رقم التليفون *
+        <label>رقم الهاتف *
           <input value={f.phone} onChange={set('phone')} required inputMode="tel" dir="ltr" placeholder="01xxxxxxxxx" />
-          {phoneWarn && <span className="warn small">الرقم مش شكل رقم موبايل مصري (11 رقم يبدأ بـ 01). تقدر تحفظه برضه.</span>}
+          {phoneWarn && <span className="warn small">الرقم لا يطابق صيغة الهاتف المحمول المصري (11 رقماً يبدأ بـ 01)، ويمكن حفظه رغم ذلك.</span>}
         </label>
-        <label>رقم تاني<input value={f.phone2 || ''} onChange={set('phone2')} inputMode="tel" dir="ltr" /></label>
+        <label>رقم إضافي<input value={f.phone2 || ''} onChange={set('phone2')} inputMode="tel" dir="ltr" /></label>
         <div className="two">
           <label>المدينة<input value={f.city || ''} onChange={set('city')} /></label>
           <label>العنوان<input value={f.address || ''} onChange={set('address')} /></label>
         </div>
-        <label>ملاحظات<textarea rows="2" value={f.notes || ''} onChange={set('notes')} placeholder="مثلاً: بتحب اللون البيج، عميلة دايمة…" /></label>
+        <label>ملاحظات<textarea rows="2" value={f.notes || ''} onChange={set('notes')} placeholder="مثال: تفضّل اللون البيج، عميلة دائمة…" /></label>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
         </div>
       </form>
     </Modal>
@@ -188,25 +188,25 @@ function BulkImport({ onClose, onDone }) {
     setBusy(false)
     if (error) return setResult(friendlyError(error))
     const added = data?.length ?? 0
-    setResult(`اتضاف ${added} عميل. ${unique.length - added ? `${unique.length - added} كانوا متسجلين قبل كده.` : ''}`)
+    setResult(`تمت إضافة ${added} عميل. ${unique.length - added ? `${unique.length - added} مسجّلون مسبقاً.` : ''}`)
     setText('')
   }
 
   return (
     <Modal title="إضافة مجموعة عملاء" onClose={result ? onDone : onClose}>
-      <p className="muted small">الصق كل عميل في سطر: الاسم والرقم. ينفع تنسخ عمودين من Excel أو من جهات الاتصال.</p>
+      <p className="muted small">أدخل كل عميل في سطر مستقل (الاسم ثم الرقم). يمكنك نسخ عمودين من Excel أو من جهات الاتصال.</p>
       <textarea rows="8" value={text} onChange={e => { setText(e.target.value); setResult('') }}
         placeholder={'منى أحمد 01012345678\nسارة محمد - 01123456789'} />
       {parsed.length > 0 && (
         <div className="small">
-          <b>{valid.length}</b> سطر سليم
-          {parsed.length - valid.length > 0 && <span className="warn"> · {parsed.length - valid.length} سطر ناقص اسم أو رقم وهيتجاهل</span>}
+          <b>{valid.length}</b> سطر صالح
+          {parsed.length - valid.length > 0 && <span className="warn"> · {parsed.length - valid.length} سطر ينقصه الاسم أو الرقم وسيتم تجاهله</span>}
         </div>
       )}
       {result && <div className="success">{result}</div>}
       <div className="modal-actions">
-        <button className="btn ghost" onClick={result ? onDone : onClose}>{result ? 'تمام' : 'إلغاء'}</button>
-        <button className="btn primary" disabled={busy || !valid.length} onClick={run}>{busy ? 'جاري الإضافة…' : `إضافة ${valid.length}`}</button>
+        <button className="btn ghost" onClick={result ? onDone : onClose}>{result ? 'إغلاق' : 'إلغاء'}</button>
+        <button className="btn primary" disabled={busy || !valid.length} onClick={run}>{busy ? 'جارٍ الإضافة…' : `إضافة ${valid.length}`}</button>
       </div>
     </Modal>
   )

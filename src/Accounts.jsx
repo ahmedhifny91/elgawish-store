@@ -8,11 +8,11 @@ import { orderCost } from './Orders.jsx'
 export const EXPENSE_CATS = [
   { id: 'صيانة', icon: '🔧' },
   { id: 'إيجار', icon: '🏠' },
-  { id: 'كهربا ومياه وغاز', icon: '💡' },
-  { id: 'إنترنت وموبايل', icon: '📶' },
+  { id: 'كهرباء ومياه وغاز', icon: '💡' },
+  { id: 'إنترنت واتصالات', icon: '📶' },
   { id: 'توصيل ومواصلات', icon: '🛵' },
   { id: 'إعلانات وتسويق', icon: '📣' },
-  { id: 'تغليف وشنط', icon: '🎁' },
+  { id: 'تغليف وحقائب', icon: '🎁' },
   { id: 'أدوات ومعدات', icon: '🧰' },
   { id: 'مرتبات وأجور', icon: '👷' },
   { id: 'أخرى', icon: '📌' },
@@ -85,7 +85,7 @@ export default function Accounts({ can }) {
     const ledger = [
       ...data.payments.map(p => ({
         key: 'p' + p.id, date: localDate(p.paid_at), sign: p.kind === 'refund' ? -1 : 1, amount: Number(p.amount),
-        type: 'in', label: `${PAY_KIND[p.kind]} أوردر #${p.order_id}`, sub: [data.customers[orderById[p.order_id]?.customer_id], p.method].filter(Boolean).join(' · '),
+        type: 'in', label: `${PAY_KIND[p.kind]} - طلب #${p.order_id}`, sub: [data.customers[orderById[p.order_id]?.customer_id], p.method].filter(Boolean).join(' · '),
         cat: p.kind === 'refund' ? 'استرجاع' : 'مبيعات',
       })),
       ...data.invoices.map(i => ({
@@ -131,7 +131,7 @@ export default function Accounts({ can }) {
 
   function exportCsv() {
     const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const rows = [['التاريخ', 'النوع', 'البيان', 'تفاصيل', 'التصنيف', 'داخل', 'خارج']]
+    const rows = [['التاريخ', 'النوع', 'البيان', 'تفاصيل', 'التصنيف', 'وارد', 'صادر']]
     calc.periodLedger.forEach(l => rows.push([l.date, l.type === 'in' ? 'إيراد' : 'مصروف', l.label, l.sub, l.cat,
       l.type === 'in' && l.sign > 0 ? l.amount : '', l.type === 'out' || l.sign < 0 ? l.amount : '']))
     rows.push([], ['', '', 'الإيرادات', '', '', calc.revenue, ''], ['', '', 'المصروفات', '', '', '', calc.purchases + calc.other], ['', '', 'صافي الربح', '', '', calc.net, ''])
@@ -147,16 +147,16 @@ export default function Accounts({ can }) {
   return (
     <div>
       <div className="page-head">
-        <div><h1>الحسابات</h1><div className="muted">من {shortDate(from)} لـ {shortDate(to)}</div></div>
+        <div><h1>الحسابات</h1><div className="muted">من {shortDate(from)} إلى {shortDate(to)}</div></div>
         <div className="actions">
           {calc && <button className="btn ghost" onClick={exportCsv}>تصدير Excel</button>}
-          {canEdit && <button className="btn primary" onClick={() => setEditing('new')}>+ مصروف</button>}
+          {canEdit && <button className="btn primary" onClick={() => setEditing('new')}>+ مصروف جديد</button>}
         </div>
       </div>
 
       <div className="filters">
         <div className="seg">
-          {[['month', 'الشهر ده'], ['last', 'الشهر اللي فات'], ['3m', 'آخر ٣ شهور'], ['year', 'السنة دي'], ['custom', 'فترة تانية']].map(([k, l]) => (
+          {[['month', 'الشهر الحالي'], ['last', 'الشهر الماضي'], ['3m', 'آخر ٣ أشهر'], ['year', 'السنة الحالية'], ['custom', 'فترة مخصصة']].map(([k, l]) => (
             <button key={k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>
           ))}
         </div>
@@ -173,35 +173,35 @@ export default function Accounts({ can }) {
         <div className="dash">
           <div className="kpis">
             <div className="kpi static"><div className="kpi-top"><span className="kpi-label">الإيرادات</span><span className="kpi-icon">💵</span></div>
-              <div className="kpi-value">{money(calc.revenue)}</div><div className="kpi-sub">عرابين وباقي حساب اتحصّلوا</div></div>
+              <div className="kpi-value">{money(calc.revenue)}</div><div className="kpi-sub">العربون والمبالغ المحصّلة</div></div>
             <div className="kpi static"><div className="kpi-top"><span className="kpi-label">المصروفات</span><span className="kpi-icon">🧾</span></div>
-              <div className="kpi-value">{money(calc.purchases + calc.other)}</div><div className="kpi-sub">خامات {money(calc.purchases)} · تانية {money(calc.other)}</div></div>
+              <div className="kpi-value">{money(calc.purchases + calc.other)}</div><div className="kpi-sub">خامات {money(calc.purchases)} · أخرى {money(calc.other)}</div></div>
             <div className={'kpi static net ' + (calc.net >= 0 ? 'good' : 'bad')}><div className="kpi-top"><span className="kpi-label">صافي الربح</span><span className="kpi-icon">{calc.net >= 0 ? '📈' : '📉'}</span></div>
               <div className="kpi-value">{money(calc.net)}</div><div className="kpi-sub">{calc.net >= 0 ? '▲ ربح' : '▼ خسارة'} · الإيرادات − المصروفات</div></div>
-            <div className="kpi static"><div className="kpi-top"><span className="kpi-label">فلوس عند العملاء</span><span className="kpi-icon">⏳</span></div>
-              <div className="kpi-value">{money(calc.receivable)}</div><div className="kpi-sub">باقي حساب أوردرات لسه متحصّلش</div></div>
+            <div className="kpi static"><div className="kpi-top"><span className="kpi-label">مستحقات لدى العملاء</span><span className="kpi-icon">⏳</span></div>
+              <div className="kpi-value">{money(calc.receivable)}</div><div className="kpi-sub">مبالغ متبقية على الطلبات لم تُحصَّل بعد</div></div>
           </div>
 
           <section className="card panel">
-            <div className="panel-head"><h3>🏷️ ربح الأوردرات في الفترة</h3></div>
-            {calc.costedCount === 0 ? <div className="panel-empty">لسه مفيش أوردرات اتصرفلها خامات في الفترة دي.</div> : (
+            <div className="panel-head"><h3>🏷️ ربحية الطلبات خلال الفترة</h3></div>
+            {calc.costedCount === 0 ? <div className="panel-empty">لا توجد طلبات محسوبة التكلفة خلال هذه الفترة.</div> : (
               <div className="profit-strip">
-                <div><span>مبيعات {calc.costedCount} أوردر</span><b>{money(calc.sales)}</b></div>
+                <div><span>مبيعات {calc.costedCount} طلب</span><b>{money(calc.sales)}</b></div>
                 <div><span>تكلفة الخامات والمصنعية والأدوات</span><b>{money(calc.ordersCost)}</b></div>
-                <div><span>ربح الأوردرات</span><b className={calc.sales - calc.ordersCost >= 0 ? 'pos' : 'neg'}>{money(calc.sales - calc.ordersCost)}</b></div>
+                <div><span>ربح الطلبات</span><b className={calc.sales - calc.ordersCost >= 0 ? 'pos' : 'neg'}>{money(calc.sales - calc.ordersCost)}</b></div>
                 <div><span>هامش الربح</span><b>{calc.sales > 0 ? num((calc.sales - calc.ordersCost) / calc.sales * 100, 0) + '%' : '—'}</b></div>
               </div>
             )}
-            <div className="muted small">ده الربح من الشغل نفسه (سعر البيع ناقص تكلفة الخامات والأدوات المستهلكة)، من غير التوصيل والمصروفات التانية.</div>
+            <div className="muted small">يمثّل هذا الربح التشغيلي (سعر البيع مطروحاً منه تكلفة الخامات والأدوات المستهلكة)، دون احتساب التوصيل والمصروفات الأخرى.</div>
           </section>
 
           <div className="dash-grid">
             <section className="card panel">
-              <div className="panel-head"><h3>📅 آخر ٦ شهور</h3></div>
-              <div className="legend"><span><i className="sw in" />داخل</span><span><i className="sw out" />خارج</span></div>
+              <div className="panel-head"><h3>📅 آخر ٦ أشهر</h3></div>
+              <div className="legend"><span><i className="sw in" />وارد</span><span><i className="sw out" />صادر</span></div>
               <div className="month-bars">
                 {calc.monthly.map(m => (
-                  <div key={m.k} className="mb-row" title={`${monthName(m.k)}: داخل ${money(m.inn)} · خارج ${money(m.out)} · صافي ${money(m.net)}`}>
+                  <div key={m.k} className="mb-row" title={`${monthName(m.k)}: وارد ${money(m.inn)} · صادر ${money(m.out)} · صافي ${money(m.net)}`}>
                     <div className="mb-label">{new Date(m.k + '-01T00:00:00').toLocaleDateString('ar-EG', { month: 'short' })}</div>
                     <div className="mb-bars">
                       <div className="bar in" style={{ width: `${m.inn / maxMonth * 100}%` }} />
@@ -214,8 +214,8 @@ export default function Accounts({ can }) {
             </section>
 
             <section className="card panel">
-              <div className="panel-head"><h3>🧾 المصروفات بالنوع</h3></div>
-              {calc.cats.length === 0 ? <div className="panel-empty">مفيش مصروفات في الفترة دي</div> : (
+              <div className="panel-head"><h3>🧾 المصروفات حسب البند</h3></div>
+              {calc.cats.length === 0 ? <div className="panel-empty">لا توجد مصروفات خلال هذه الفترة</div> : (
                 <div className="cat-bars">
                   {calc.cats.map(([c, v]) => (
                     <div key={c} className="cb-row">
@@ -231,12 +231,12 @@ export default function Accounts({ can }) {
 
           <section className="card panel">
             <div className="panel-head">
-              <h3>💰 حركة الفلوس</h3>
+              <h3>💰 الحركة النقدية</h3>
               <div className="seg">
-                {[['all', 'الكل'], ['in', 'داخل'], ['out', 'خارج']].map(([k, l]) => <button key={k} className={ledgerTab === k ? 'on' : ''} onClick={() => setLedgerTab(k)}>{l}</button>)}
+                {[['all', 'الكل'], ['in', 'وارد'], ['out', 'صادر']].map(([k, l]) => <button key={k} className={ledgerTab === k ? 'on' : ''} onClick={() => setLedgerTab(k)}>{l}</button>)}
               </div>
             </div>
-            {shownLedger.length === 0 ? <div className="panel-empty">مفيش حركة في الفترة دي</div> : (
+            {shownLedger.length === 0 ? <div className="panel-empty">لا توجد حركات خلال هذه الفترة</div> : (
               <ul className="panel-list">
                 {shownLedger.map(l => (
                   <li key={l.key}>
@@ -264,7 +264,7 @@ function ExpenseForm({ expense, onClose, onDone }) {
   const isNew = !expense
   const [f, setF] = useState({
     category: expense?.category || 'صيانة', amount: expense ? String(Number(expense.amount)) : '',
-    expense_date: expense?.expense_date || iso(new Date()), method: expense?.method || 'كاش', note: expense?.note || '',
+    expense_date: expense?.expense_date || iso(new Date()), method: expense?.method || 'نقداً', note: expense?.note || '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -284,27 +284,27 @@ function ExpenseForm({ expense, onClose, onDone }) {
   }
 
   return (
-    <Modal title={isNew ? 'مصروف جديد' : 'تعديل مصروف'} onClose={onClose}>
+    <Modal title={isNew ? 'مصروف جديد' : 'تعديل المصروف'} onClose={onClose}>
       <form className="form" onSubmit={save}>
-        <div className="field-label">نوع المصروف</div>
+        <div className="field-label">بند المصروف</div>
         <div className="chips unit-chips">
           {EXPENSE_CATS.map(c => (
             <button type="button" key={c.id} className={'chip' + (!customCat && f.category === c.id ? ' on' : '')} onClick={() => { setCustomCat(false); setF({ ...f, category: c.id }) }}>{c.icon} {c.id}</button>
           ))}
-          <button type="button" className={'chip' + (customCat ? ' on' : '')} onClick={() => { setCustomCat(true); setF({ ...f, category: '' }) }}>نوع تاني…</button>
-          {customCat && <input className="chip-input" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} placeholder="اكتب النوع" required autoFocus />}
+          <button type="button" className={'chip' + (customCat ? ' on' : '')} onClick={() => { setCustomCat(true); setF({ ...f, category: '' }) }}>بند آخر…</button>
+          {customCat && <input className="chip-input" value={f.category} onChange={e => setF({ ...f, category: e.target.value })} placeholder="أدخل البند" required autoFocus />}
         </div>
         <div className="three">
           <label>المبلغ *<input value={f.amount} onChange={e => setF({ ...f, amount: e.target.value })} inputMode="decimal" required autoFocus={!customCat} /></label>
           <label>التاريخ<input type="date" value={f.expense_date} onChange={e => setF({ ...f, expense_date: e.target.value })} required /></label>
-          <label>اتدفع<select value={f.method} onChange={e => setF({ ...f, method: e.target.value })}>{METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
+          <label>طريقة الدفع<select value={f.method} onChange={e => setF({ ...f, method: e.target.value })}>{METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
         </div>
-        <label>تفاصيل<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="مثلاً: تصليح الماكينة، إعلان فيسبوك…" /></label>
-        <div className="muted small">مشتريات الخامات متسجلهاش هنا، دي بتتحسب لوحدها من فواتير المشتريات.</div>
+        <label>التفاصيل<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="مثال: صيانة الماكينة، إعلان على فيسبوك…" /></label>
+        <div className="muted small">لا تُسجَّل مشتريات الخامات هنا، إذ تُحتسب تلقائياً من فواتير المشتريات.</div>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !(parseNum(f.amount) > 0)}>{busy ? 'جاري الحفظ…' : 'حفظ'}</button>
+          <button className="btn primary" disabled={busy || !(parseNum(f.amount) > 0)}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
           {!isNew && <button type="button" className="btn ghost danger-text" onClick={remove} style={{ marginInlineEnd: 'auto' }}>حذف</button>}
         </div>
       </form>

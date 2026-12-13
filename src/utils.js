@@ -79,8 +79,8 @@ export function roundPrice(n) {
 
 export function dbError(error) {
   if (!error) return ''
-  if (error.code === '23505') return 'الاسم ده متسجل قبل كده'
-  if (error.code === '23503') return 'مينفعش تحذفه لأنه مستخدم في حاجات تانية (منتجات أو حركات مخزن). تقدر تخفيه بدل الحذف.'
-  if (error.code === '42501') return 'مش عندك صلاحية للعملية دي'
+  if (error.code === '23505') return 'هذا الاسم مسجّل مسبقاً'
+  if (error.code === '23503') return 'لا يمكن الحذف لارتباط هذا العنصر ببيانات أخرى (منتجات أو حركات مخزون). يمكنك إيقافه بدلاً من حذفه.'
+  if (error.code === '42501') return 'ليست لديك صلاحية لتنفيذ هذه العملية'
   return error.message
 }

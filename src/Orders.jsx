@@ -8,7 +8,7 @@ import { STATUSES, STATUS, FLOW, METHODS, PAY_KIND, remaining, isOverdue, shortD
 const todayStr = () => new Date().toLocaleDateString('en-CA')
 
 const TABS = [
-  { id: 'active', label: 'الشغّالة' },
+  { id: 'active', label: 'الجارية' },
   ...STATUSES.map(s => ({ id: s.id, label: `${s.icon} ${s.label}` })),
   { id: 'all', label: 'الكل' },
 ]
@@ -60,10 +60,10 @@ export default function Orders({ can, openNew = false }) {
     <div>
       <div className="page-head">
         <div>
-          <h1>الأوردرات</h1>
-          <div className="muted">{counts.active} أوردر شغّال · فلوس لسه هتتحصّل {money(orders.filter(o => o.status !== 'cancelled').reduce((s, o) => s + remaining(o), 0))}</div>
+          <h1>الطلبات</h1>
+          <div className="muted">{counts.active} طلب جارٍ · مستحقات التحصيل {money(orders.filter(o => o.status !== 'cancelled').reduce((s, o) => s + remaining(o), 0))}</div>
         </div>
-        {can('orders.edit') && <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ أوردر جديد</button></div>}
+        {can('orders.edit') && <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ طلب جديد</button></div>}
       </div>
 
       <div className="tabs" style={{ marginBottom: 10 }}>
@@ -73,11 +73,11 @@ export default function Orders({ can, openNew = false }) {
           </button>
         ))}
       </div>
-      <input className="search" placeholder="ابحث برقم الأوردر أو اسم العميل أو التليفون…" value={q} onChange={e => setQ(e.target.value)} />
+      <input className="search" placeholder="ابحث برقم الطلب أو اسم العميل أو رقم الهاتف…" value={q} onChange={e => setQ(e.target.value)} />
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
 
       {loading ? <div className="spinner" /> : filtered.length === 0 ? (
-        <div className="card empty"><div className="big-icon">📦</div><p className="muted">{orders.length ? 'مفيش أوردرات هنا' : 'لسه مفيش أوردرات. ابدأ بأول أوردر.'}</p></div>
+        <div className="card empty"><div className="big-icon">📦</div><p className="muted">{orders.length ? 'لا توجد طلبات هنا' : 'لا توجد طلبات بعد. ابدأ بإضافة أول طلب.'}</p></div>
       ) : (
         <div className="list">
           {filtered.map(o => {
@@ -89,15 +89,15 @@ export default function Orders({ can, openNew = false }) {
                 <div className="grow">
                   <div className="bold">{c?.name || 'بدون عميل'} <span className={'status s-' + o.status}>{STATUS[o.status].icon} {STATUS[o.status].label}</span></div>
                   <div className="muted small">
-                    📥 {shortDate(o.order_date)} · {o.due_date ? <span className={isOverdue(o) ? 'neg bold' : ''}>{isOverdue(o) ? '⏰ متأخر · ' : '📅 '}التسليم {shortDate(o.due_date)}</span> : 'من غير ميعاد'}
-                    {o.delivery_method === 'pickup' ? ' · استلام من المحل' : ' · توصيل'}
+                    📥 {shortDate(o.order_date)} · {o.due_date ? <span className={isOverdue(o) ? 'neg bold' : ''}>{isOverdue(o) ? '⏰ متأخر · ' : '📅 '}التسليم {shortDate(o.due_date)}</span> : 'بدون موعد تسليم'}
+                    {o.delivery_method === 'pickup' ? ' · استلام من المتجر' : ' · توصيل'}
                   </div>
                 </div>
                 <div className="left">
                   <div className="bold">{money(o.total)}</div>
                   {o.status !== 'cancelled' && (rem > 0
-                    ? <div className="small warn-inline">باقي {money(rem)}</div>
-                    : <div className="small pos">✓ خالص</div>)}
+                    ? <div className="small warn-inline">متبقٍ {money(rem)}</div>
+                    : <div className="small pos">✓ مسدَّد</div>)}
                 </div>
               </button>
             )
@@ -133,7 +133,7 @@ function OrderForm({ order, can, onClose, onSaved }) {
     delivery_address: order?.delivery_address || '', delivery_fee: order?.delivery_fee ?? '',
     discount: order?.discount ?? '', notes: order?.notes || '',
   })
-  const [dep, setDep] = useState({ amount: '', method: 'كاش' })
+  const [dep, setDep] = useState({ amount: '', method: 'نقداً' })
   const [old, setOld] = useState({ status: 'delivered', deduct: false })
   const isOld = isNew && f.order_date && f.order_date < todayStr()
   const [error, setError] = useState('')
@@ -177,9 +177,9 @@ function OrderForm({ order, can, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault(); setError('')
-    if (!customerId && !newCust?.name?.trim()) return setError('اختار العميل أو ضيف عميل جديد')
-    if (!items.length) return setError('ضيف صنف واحد على الأقل')
-    if (items.some(i => !i.description.trim() || !(parseNum(i.quantity) > 0) || isNaN(parseNum(i.unit_price)))) return setError('كمّل بيانات كل الأصناف (الاسم والكمية والسعر)')
+    if (!customerId && !newCust?.name?.trim()) return setError('يرجى اختيار العميل أو إضافة عميل جديد')
+    if (!items.length) return setError('يرجى إضافة صنف واحد على الأقل')
+    if (items.some(i => !i.description.trim() || !(parseNum(i.quantity) > 0) || isNaN(parseNum(i.unit_price)))) return setError('يرجى استكمال بيانات جميع الأصناف (الاسم والكمية والسعر)')
     setBusy(true)
     try {
       let cid = customerId
@@ -232,7 +232,7 @@ function OrderForm({ order, can, onClose, onSaved }) {
   }
 
   return (
-    <Modal title={isNew ? 'أوردر جديد' : `تعديل أوردر #${order.id}`} onClose={onClose} wide>
+    <Modal title={isNew ? 'طلب جديد' : `تعديل الطلب #${order.id}`} onClose={onClose} wide>
       <form className="form" onSubmit={save}>
         {/* العميل */}
         <section className="form-section">
@@ -245,12 +245,12 @@ function OrderForm({ order, can, onClose, onSaved }) {
           ) : newCust ? (
             <div className="two even">
               <label>اسم العميل *<input value={newCust.name} onChange={e => setNewCust({ ...newCust, name: e.target.value })} required autoFocus /></label>
-              <label>التليفون *<input value={newCust.phone} onChange={e => setNewCust({ ...newCust, phone: e.target.value })} inputMode="tel" dir="ltr" required /></label>
-              <button type="button" className="link" onClick={() => setNewCust(null)}>← اختار عميل متسجل</button>
+              <label>رقم الهاتف *<input value={newCust.phone} onChange={e => setNewCust({ ...newCust, phone: e.target.value })} inputMode="tel" dir="ltr" required /></label>
+              <button type="button" className="link" onClick={() => setNewCust(null)}>← اختيار عميل مسجّل</button>
             </div>
           ) : (
             <>
-              <input value={custQ} onChange={e => setCustQ(e.target.value)} placeholder="🔍 اكتب اسم العميل أو رقمه…" autoFocus />
+              <input value={custQ} onChange={e => setCustQ(e.target.value)} placeholder="🔍 ابحث باسم العميل أو رقم هاتفه…" autoFocus />
               {custMatches.length > 0 && (
                 <div className="suggest">
                   {custMatches.map(c => (
@@ -271,11 +271,11 @@ function OrderForm({ order, can, onClose, onSaved }) {
         {/* الأصناف */}
         <section className="form-section">
           <div className="section-title">🛍️ الأصناف</div>
-          {itemsLocked && <div className="muted small">الخامات اتصرفت للأوردر ده، فمينفعش تعدّل الأصناف. تقدر تعدّل التوصيل والخصم والميعاد.</div>}
+          {itemsLocked && <div className="muted small">تم صرف خامات هذا الطلب، لذا لا يمكن تعديل الأصناف. يمكنك تعديل التوصيل والخصم والموعد.</div>}
           {items.map(i => (
             <div key={i.key} className="item-line">
               <input className="grow" value={i.description} onChange={e => upd(i.key, { description: e.target.value })} placeholder="اسم الصنف / وصف الطلب" disabled={itemsLocked} required />
-              <input className="qty" value={i.quantity} onChange={e => upd(i.key, { quantity: e.target.value })} inputMode="decimal" title="العدد" disabled={itemsLocked} />
+              <input className="qty" value={i.quantity} onChange={e => upd(i.key, { quantity: e.target.value })} inputMode="decimal" title="الكمية" disabled={itemsLocked} />
               <span className="muted">×</span>
               <input className="price-in" value={i.unit_price} onChange={e => upd(i.key, { unit_price: e.target.value })} inputMode="decimal" placeholder="السعر" disabled={itemsLocked} />
               <span className="line-sum">{money((parseNum(i.quantity) || 0) * (parseNum(i.unit_price) || 0))}</span>
@@ -297,7 +297,7 @@ function OrderForm({ order, can, onClose, onSaved }) {
                   ))}
                 </div>
               </>}
-              <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={addCustom}>+ طلب خاص (حسب رغبة العميل)</button>
+              <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={addCustom}>+ طلب خاص (حسب مواصفات العميل)</button>
             </div>
           )}
         </section>
@@ -307,16 +307,16 @@ function OrderForm({ order, can, onClose, onSaved }) {
           <div className="section-title">🛵 التسليم</div>
           <div className="seg">
             <button type="button" className={f.delivery_method === 'delivery' ? 'on' : ''} onClick={() => setF({ ...f, delivery_method: 'delivery' })}>توصيل</button>
-            <button type="button" className={f.delivery_method === 'pickup' ? 'on' : ''} onClick={() => setF({ ...f, delivery_method: 'pickup' })}>استلام من عندنا</button>
+            <button type="button" className={f.delivery_method === 'pickup' ? 'on' : ''} onClick={() => setF({ ...f, delivery_method: 'pickup' })}>استلام من المتجر</button>
           </div>
           <div className="two even">
-            <label>تاريخ استلام الأوردر<input type="date" value={f.order_date} max={todayStr()} onChange={e => setF({ ...f, order_date: e.target.value })} /></label>
-            <label>ميعاد التسليم<input type="date" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} /></label>
+            <label>تاريخ استلام الطلب<input type="date" value={f.order_date} max={todayStr()} onChange={e => setF({ ...f, order_date: e.target.value })} /></label>
+            <label>موعد التسليم<input type="date" value={f.due_date} onChange={e => setF({ ...f, due_date: e.target.value })} /></label>
           </div>
           {isOld && (
             <div className="old-box">
-              <div className="bold">📜 أوردر قديم (قبل النهارده)</div>
-              <label>حالته دلوقتي
+              <div className="bold">📜 طلب سابق (بتاريخ قديم)</div>
+              <label>الحالة الحالية
                 <select value={old.status} onChange={e => setOld({ ...old, status: e.target.value })}>
                   {STATUSES.filter(s => s.id !== 'cancelled').map(s => <option key={s.id} value={s.id}>{s.icon} {s.label}</option>)}
                 </select>
@@ -324,31 +324,31 @@ function OrderForm({ order, can, onClose, onSaved }) {
               {old.status !== 'booked' && (
                 <label className="check">
                   <input type="checkbox" checked={old.deduct} onChange={e => setOld({ ...old, deduct: e.target.checked })} />
-                  اخصم خاماته من المخزن دلوقتي
+                  خصم الخامات من المخزون الحالي
                 </label>
               )}
-              <div className="muted small">{old.status === 'booked' ? 'الخامات هتتخصم لما تبدأ تشتغل عليه.' : old.deduct ? 'الخامات هتتخصم من المخزن الحالي.' : 'تكلفة الخامات هتتحسب للربح من غير ما تقلّ من المخزن (لأنها اتصرفت زمان).'} والدفعة هتتسجل بتاريخ الأوردر.</div>
+              <div className="muted small">{old.status === 'booked' ? 'ستُخصم الخامات عند بدء التنفيذ.' : old.deduct ? 'ستُخصم الخامات من المخزون الحالي.' : 'ستُحتسب تكلفة الخامات في الربح دون خصمها من المخزون (لأنها صُرفت سابقاً).'} وستُسجَّل الدفعة بتاريخ الطلب.</div>
             </div>
           )}
           <div className="three">
             {f.delivery_method === 'delivery' && <label>مصاريف التوصيل<input value={f.delivery_fee} onChange={e => setF({ ...f, delivery_fee: e.target.value })} inputMode="decimal" placeholder="0" /></label>}
-            <label>خصم<input value={f.discount} onChange={e => setF({ ...f, discount: e.target.value })} inputMode="decimal" placeholder="0" /></label>
+            <label>الخصم<input value={f.discount} onChange={e => setF({ ...f, discount: e.target.value })} inputMode="decimal" placeholder="0" /></label>
           </div>
           {f.delivery_method === 'delivery' && <label>عنوان التوصيل<input value={f.delivery_address} onChange={e => setF({ ...f, delivery_address: e.target.value })} placeholder="أسوان - …" /></label>}
-          <label>ملاحظات الأوردر<textarea rows="2" value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="ألوان، أسماء على الهدايا، تفاصيل التغليف…" /></label>
+          <label>ملاحظات الطلب<textarea rows="2" value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} placeholder="ألوان، أسماء على الهدايا، تفاصيل التغليف…" /></label>
         </section>
 
         {/* العربون */}
         {isNew && can('payments.record') && (
           <section className="form-section">
-            <div className="section-title">💵 {isOld ? 'اللي اتدفع' : 'العربون'}</div>
+            <div className="section-title">💵 {isOld ? 'المبلغ المدفوع' : 'العربون'}</div>
             <div className="two even">
               <label>المبلغ<input value={dep.amount} onChange={e => setDep({ ...dep, amount: e.target.value })} inputMode="decimal" placeholder="0" /></label>
               <label>طريقة الدفع
                 <select value={dep.method} onChange={e => setDep({ ...dep, method: e.target.value })}>{METHODS.map(m => <option key={m}>{m}</option>)}</select>
               </label>
             </div>
-            {total > 0 && <div className="chips">{[0.3, 0.5, 1].map(r => <button type="button" key={r} className="chip" onClick={() => setDep({ ...dep, amount: String(Math.round(total * r)) })}>{r === 1 ? 'المبلغ كله' : `${r * 100}%`} ({money(Math.round(total * r))})</button>)}</div>}
+            {total > 0 && <div className="chips">{[0.3, 0.5, 1].map(r => <button type="button" key={r} className="chip" onClick={() => setDep({ ...dep, amount: String(Math.round(total * r)) })}>{r === 1 ? 'كامل المبلغ' : `${r * 100}%`} ({money(Math.round(total * r))})</button>)}</div>}
           </section>
         )}
 
@@ -357,13 +357,13 @@ function OrderForm({ order, can, onClose, onSaved }) {
           {fee > 0 && <div><span>التوصيل</span><span>{money(fee)}</span></div>}
           {parseNum(f.discount) > 0 && <div><span>الخصم</span><span>-{money(parseNum(f.discount))}</span></div>}
           <div className="grand"><span>الإجمالي</span><span>{money(total)}</span></div>
-          {isNew && depAmount > 0 && <div><span>الباقي بعد العربون</span><span>{money(Math.max(total - depAmount, 0))}</span></div>}
+          {isNew && depAmount > 0 && <div><span>المتبقي بعد العربون</span><span>{money(Math.max(total - depAmount, 0))}</span></div>}
         </div>
 
         {error && <div className="alert pre">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy}>{busy ? 'جاري الحفظ…' : isNew ? 'حفظ الأوردر' : 'حفظ التعديلات'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'جارٍ الحفظ…' : isNew ? 'حفظ الطلب' : 'حفظ التعديلات'}</button>
         </div>
       </form>
     </Modal>
@@ -401,7 +401,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
   const hasProducts = items.some(i => i.product_id)
   const idx = FLOW.indexOf(o.status)
   const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null
-  const nextLabel = { in_progress: '🛠️ ابدأ الشغل', ready: '✅ الأوردر جاهز', out_for_delivery: o.delivery_method === 'pickup' ? '🎉 اتسلّم' : '🛵 خرج مع الدليفري', delivered: '🎉 اتسلّم للعميل' }
+  const nextLabel = { in_progress: '🛠️ بدء التنفيذ', ready: '✅ الطلب جاهز', out_for_delivery: o.delivery_method === 'pickup' ? '🎉 تم التسليم' : '🛵 تسليم لمندوب التوصيل', delivered: '🎉 تم التسليم للعميل' }
 
   async function setStatus(status, { skipMaterials = false } = {}) {
     setBusy(true); setError('')
@@ -440,15 +440,15 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
   if (printing) return <Invoice order={o} items={items} payments={payments} customer={customer} settings={settings} canEditSettings={can('users.manage')} onClose={() => setPrinting(false)} onSettings={s => setSettings(s)} />
 
   return (
-    <Modal title={`أوردر #${o.id}`} onClose={onClose} wide>
+    <Modal title={`طلب #${o.id}`} onClose={onClose} wide>
       <div className="order-view">
         <div className="ov-head">
           <div className="grow">
             <div className="bold big-name">{customer?.name || 'بدون عميل'}</div>
             {customer && <div className="muted small"><a href={`tel:${customer.phone}`} dir="ltr">{customer.phone}</a></div>}
-            <div className="small muted">📥 استلمنا الأوردر {shortDate(o.order_date)}</div>
+            <div className="small muted">📥 تاريخ الطلب {shortDate(o.order_date)}</div>
             <div className="small">
-              {o.delivery_method === 'pickup' ? '🏠 استلام من عندنا' : `🛵 توصيل${o.delivery_address ? ': ' + o.delivery_address : ''}`}
+              {o.delivery_method === 'pickup' ? '🏠 استلام من المتجر' : `🛵 توصيل${o.delivery_address ? ': ' + o.delivery_address : ''}`}
               {o.due_date && <span className={isOverdue(o) ? 'neg bold' : ''}> · 📅 {shortDate(o.due_date)}{isOverdue(o) && ' (متأخر)'}</span>}
             </div>
           </div>
@@ -467,7 +467,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
 
         <div className="table-wrap">
           <table className="table">
-            <thead><tr><th>الصنف</th><th>العدد</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+            <thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
             <tbody>
               {items.map(i => (
                 <tr key={i.id}><td>{i.description}{!i.product_id && <span className="badge soft">طلب خاص</span>}</td><td>{num(i.quantity)}</td><td>{money(i.unit_price)}</td><td className="bold">{money(i.line_total)}</td></tr>
@@ -483,17 +483,17 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             {Number(o.discount) > 0 && <div><span>الخصم</span><span>-{money(o.discount)}</span></div>}
             <div className="grand"><span>الإجمالي</span><span>{money(o.total)}</span></div>
             <div className="pos"><span>المدفوع</span><span>{money(o.paid)}</span></div>
-            <div className={rem > 0 ? 'neg bold' : 'pos bold'}><span>الباقي</span><span>{rem > 0 ? money(rem) : '✓ خالص'}</span></div>
+            <div className={rem > 0 ? 'neg bold' : 'pos bold'}><span>المتبقي</span><span>{rem > 0 ? money(rem) : '✓ مسدَّد بالكامل'}</span></div>
             {cost && (
               <div className="muted small profit-line">
-                <span>تكلفة {money(orderCost(cost))} · ربح</span>
+                <span>التكلفة {money(orderCost(cost))} · الربح</span>
                 <span>{money(Number(o.total) - Number(o.delivery_fee) - orderCost(cost))}</span>
               </div>
             )}
           </div>
           <div className="payments">
             <div className="section-title">💵 الدفعات</div>
-            {payments.length === 0 && <div className="muted small">لسه مفيش دفعات</div>}
+            {payments.length === 0 && <div className="muted small">لا توجد دفعات بعد</div>}
             {payments.map(p => (
               <div key={p.id} className="pay-line">
                 <div className="grow"><b>{PAY_KIND[p.kind]}</b> <span className="muted small">· {p.method} · {shortDate(p.paid_at.slice(0, 10))}</span></div>
@@ -510,7 +510,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
         {can('materials.cost') && <OrderTools orderId={o.id} onChanged={load} />}
 
         {o.notes && <div className="note-box">📝 {o.notes}</div>}
-        {o.materials_used && <div className="muted small">✓ الخامات اتصرفت من المخزن للأوردر ده</div>}
+        {o.materials_used && <div className="muted small">✓ تم صرف خامات هذا الطلب من المخزون</div>}
         {error && <div className="alert pre">{error}</div>}
 
         <div className="ov-actions">
@@ -530,28 +530,28 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
 
       {paying && <PaymentForm order={o} onClose={() => setPaying(false)} onDone={() => { setPaying(false); onChanged() }} />}
       {confirm?.type === 'short' && (
-        <Modal title="الخامات مش كفاية" onClose={() => setConfirm(null)}>
+        <Modal title="الخامات غير كافية" onClose={() => setConfirm(null)}>
           <div className="pre">{confirm.message}</div>
-          <p className="muted small">تقدر تشتري الناقص الأول، أو تبدأ الشغل من غير ما الخامات تتخصم أوتوماتيك وتصرفها بنفسك بعدين.</p>
+          <p className="muted small">يمكنك شراء الكميات الناقصة أولاً، أو بدء التنفيذ دون خصم تلقائي للخامات وصرفها يدوياً لاحقاً.</p>
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setConfirm(null)}>رجوع</button>
-            <button className="btn primary" onClick={() => { setConfirm(null); setStatus('in_progress', { skipMaterials: true }) }}>ابدأ من غير خصم</button>
+            <button className="btn primary" onClick={() => { setConfirm(null); setStatus('in_progress', { skipMaterials: true }) }}>البدء دون خصم</button>
           </div>
         </Modal>
       )}
       {confirm?.type === 'cancel' && (
-        <Modal title={`إلغاء أوردر #${o.id}`} onClose={() => setConfirm(null)}>
-          <p>متأكد إنك عاوز تلغي الأوردر؟{o.materials_used && ' الخامات اللي اتصرفت هترجع للمخزن.'}</p>
-          {Number(o.paid) > 0 && <p className="warn">العميل دافع {money(o.paid)}. لو هترجعله فلوس سجّلها "استرجاع" من الدفعات.</p>}
+        <Modal title={`إلغاء الطلب #${o.id}`} onClose={() => setConfirm(null)}>
+          <p>هل أنت متأكد من إلغاء الطلب؟{o.materials_used && ' ستُعاد الخامات المصروفة إلى المخزون.'}</p>
+          {Number(o.paid) > 0 && <p className="warn">دفع العميل {money(o.paid)}. في حال رد أي مبلغ، يرجى تسجيله كـ"استرجاع" من قسم الدفعات.</p>}
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setConfirm(null)}>رجوع</button>
-            <button className="btn danger" onClick={() => { setConfirm(null); setStatus('cancelled') }}>إلغاء الأوردر</button>
+            <button className="btn danger" onClick={() => { setConfirm(null); setStatus('cancelled') }}>إلغاء الطلب</button>
           </div>
         </Modal>
       )}
       {confirm?.type === 'delete' && (
-        <Modal title={`حذف أوردر #${o.id}`} onClose={() => setConfirm(null)}>
-          <p>الحذف بيمسح الأوردر ودفعاته نهائياً. لو الأوردر اتلغى بس، الأحسن تخليه "ملغي" علشان يفضل في السجل.</p>
+        <Modal title={`حذف الطلب #${o.id}`} onClose={() => setConfirm(null)}>
+          <p>يؤدي الحذف إلى إزالة الطلب ودفعاته نهائياً. إذا كان الطلب قد أُلغي فقط، فيُفضَّل تغيير حالته إلى "ملغى" للاحتفاظ به في السجل.</p>
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setConfirm(null)}>رجوع</button>
             <button className="btn danger" onClick={() => { setConfirm(null); removeOrder() }}>حذف نهائي</button>
@@ -560,7 +560,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
       )}
       {confirm?.type === 'payment' && (
         <Modal title="حذف دفعة" onClose={() => setConfirm(null)}>
-          <p>متأكد إنك عاوز تحذف الدفعة دي؟</p>
+          <p>هل أنت متأكد من حذف هذه الدفعة؟</p>
           <div className="modal-actions">
             <button className="btn ghost" onClick={() => setConfirm(null)}>رجوع</button>
             <button className="btn danger" onClick={() => { removePayment(confirm.id); setConfirm(null) }}>حذف</button>
@@ -573,7 +573,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
 
 function PaymentForm({ order, onClose, onDone }) {
   const rem = remaining(order)
-  const [f, setF] = useState({ kind: Number(order.paid) > 0 ? 'balance' : 'deposit', amount: rem > 0 ? String(rem) : '', method: 'كاش', note: '', date: todayStr() })
+  const [f, setF] = useState({ kind: Number(order.paid) > 0 ? 'balance' : 'deposit', amount: rem > 0 ? String(rem) : '', method: 'نقداً', note: '', date: todayStr() })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function save(e) {
@@ -586,7 +586,7 @@ function PaymentForm({ order, onClose, onDone }) {
     if (error) setError(dbError(error)); else onDone()
   }
   return (
-    <Modal title={`دفعة لأوردر #${order.id}`} onClose={onClose}>
+    <Modal title={`دفعة على الطلب #${order.id}`} onClose={onClose}>
       <form className="form" onSubmit={save}>
         <div className="seg">
           {Object.entries(PAY_KIND).map(([k, l]) => <button type="button" key={k} className={f.kind === k ? 'on' : ''} onClick={() => setF({ ...f, kind: k })}>{l}</button>)}
@@ -599,11 +599,11 @@ function PaymentForm({ order, onClose, onDone }) {
           <label>التاريخ<input type="date" value={f.date} max={todayStr()} onChange={e => setF({ ...f, date: e.target.value })} /></label>
           <label>ملاحظة<input value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
         </div>
-        <div className="muted small">الباقي على الأوردر: {money(rem)}</div>
+        <div className="muted small">المتبقي على الطلب: {money(rem)}</div>
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn ghost" onClick={onClose}>إلغاء</button>
-          <button className="btn primary" disabled={busy || !(parseNum(f.amount) > 0)}>{busy ? 'جاري الحفظ…' : 'تسجيل'}</button>
+          <button className="btn primary" disabled={busy || !(parseNum(f.amount) > 0)}>{busy ? 'جارٍ الحفظ…' : 'تسجيل'}</button>
         </div>
       </form>
     </Modal>
@@ -648,9 +648,9 @@ function OrderTools({ orderId, onChanged }) {
     <div className="tools-box">
       <div className="tools-head">
         <div className="section-title">🧰 أدوات ومستهلكات <span className="muted small">({money(total)})</span></div>
-        <button className="btn ghost small" onClick={() => setOpen(!open)}>{open ? 'تمام' : '✏️ تعديل'}</button>
+        <button className="btn ghost small" onClick={() => setOpen(!open)}>{open ? 'تم' : '✏️ تعديل'}</button>
       </div>
-      {rows.length === 0 && <div className="muted small">مفيش أدوات محسوبة على الأوردر ده.</div>}
+      {rows.length === 0 && <div className="muted small">لا توجد أدوات محتسبة على هذا الطلب.</div>}
       {rows.map(r => (
         <div key={r.tool_id} className="pay-line">
           <div className="grow">{byId[r.tool_id]?.name || 'أداة'}</div>
@@ -658,7 +658,7 @@ function OrderTools({ orderId, onChanged }) {
             ? <input className="qty" defaultValue={num(r.uses)} inputMode="decimal" title="عدد مرات الاستخدام" onBlur={e => e.target.value !== num(r.uses) && setUses(r.tool_id, e.target.value)} />
             : Number(r.uses) !== 1 && <span className="muted small">× {num(r.uses)}</span>}
           <b>{money(r.cost)}</b>
-          {open && <button className="icon-btn sm" title="شيل" onClick={() => remove(r.tool_id)}>✕</button>}
+          {open && <button className="icon-btn sm" title="إزالة" onClick={() => remove(r.tool_id)}>✕</button>}
         </div>
       ))}
       {open && (
@@ -668,7 +668,7 @@ function OrderTools({ orderId, onChanged }) {
           ))}
         </div>
       )}
-      {open && <div className="muted small">الرقم جنب الأداة = عدد مرات الاستخدام في الأوردر ده (مثلاً ٣ لو الأوردر كبير وصرف حبر قد ٣ أوردرات).</div>}
+      {open && <div className="muted small">الرقم بجانب الأداة يمثّل عدد مرات الاستخدام في هذا الطلب (مثلاً ٣ إذا كان الطلب كبيراً واستهلك ما يعادل ثلاثة طلبات).</div>}
       {error && <div className="alert">{error}</div>}
     </div>
   )

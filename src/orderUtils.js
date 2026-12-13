@@ -1,18 +1,18 @@
 import { money, num } from './utils'
 
 export const STATUSES = [
-  { id: 'booked', label: 'محجوز', icon: '📝' },
-  { id: 'in_progress', label: 'جاري التنفيذ', icon: '🛠️' },
-  { id: 'ready', label: 'جاهز', icon: '✅' },
-  { id: 'out_for_delivery', label: 'مع الدليفري', icon: '🛵' },
-  { id: 'delivered', label: 'اتسلّم', icon: '🎉' },
-  { id: 'cancelled', label: 'ملغي', icon: '✖' },
+  { id: 'booked', label: 'قيد الحجز', icon: '📝' },
+  { id: 'in_progress', label: 'قيد التنفيذ', icon: '🛠️' },
+  { id: 'ready', label: 'جاهز للتسليم', icon: '✅' },
+  { id: 'out_for_delivery', label: 'مع مندوب التوصيل', icon: '🛵' },
+  { id: 'delivered', label: 'تم التسليم', icon: '🎉' },
+  { id: 'cancelled', label: 'ملغى', icon: '✖' },
 ]
 export const STATUS = Object.fromEntries(STATUSES.map(s => [s.id, s]))
 export const FLOW = ['booked', 'in_progress', 'ready', 'out_for_delivery', 'delivered']
 
-export const METHODS = ['كاش', 'فودافون كاش', 'إنستاباي', 'تحويل بنكي']
-export const PAY_KIND = { deposit: 'عربون', balance: 'باقي الحساب', refund: 'استرجاع' }
+export const METHODS = ['نقداً', 'فودافون كاش', 'إنستاباي', 'تحويل بنكي']
+export const PAY_KIND = { deposit: 'عربون', balance: 'سداد المتبقي', refund: 'استرجاع' }
 
 export const remaining = o => Math.max(Number(o.total) - Number(o.paid), 0)
 

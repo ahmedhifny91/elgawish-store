@@ -26,8 +26,8 @@ function StaffApp() {
       <div className="center-page">
         <div className="card narrow">
           <img src="./logo.png" alt="الجاويش" className="logo-lg" />
-          <h2>التطبيق محتاج ربط بـ Supabase</h2>
-          <p className="muted">ضيف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY زي ما هو مكتوب في ملف README.</p>
+          <h2>يتطلب التطبيق الربط بـ Supabase</h2>
+          <p className="muted">يرجى إضافة VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY وفقاً لما هو موضح في ملف README.</p>
         </div>
       </div>
     )
