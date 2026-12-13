@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react'
 import { supabase, isConfigured } from './supabase'
 import Login from './Login.jsx'
 import Layout from './Layout.jsx'
+import InvoiceOpener from './InvoiceOpener.jsx'
+
+const invoiceCode = new URLSearchParams(window.location.search).get('i')
 
 export default function App() {
+  if (invoiceCode) return <InvoiceOpener code={invoiceCode} />
+  return <StaffApp />
+}
+
+function StaffApp() {
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {

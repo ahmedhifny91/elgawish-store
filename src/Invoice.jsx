@@ -32,8 +32,13 @@ export default function Invoice({ order: o, items, payments, customer, settings,
       const path = `orders/${o.id}/${crypto.randomUUID()}.pdf`
       const up = await supabase.storage.from('invoices').upload(path, file, { contentType: 'application/pdf' })
       if (up.error) throw up.error
-      const sig = await supabase.storage.from('invoices').createSignedUrl(path, 60 * 60 * 24 * 30, { download: fileName })
-      if (sig.error) throw sig.error
+      // لينك قصير على موقع المحل
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+      const rnd = crypto.getRandomValues(new Uint8Array(10))
+      const code = Array.from(rnd, b => alphabet[b % alphabet.length]).join('')
+      const ins = await supabase.from('invoice_links').insert({ code, order_id: o.id, path })
+      if (ins.error) throw ins.error
+      const shortUrl = new URL(`./?i=${code}`, window.location.href.split('?')[0].split('#')[0]).href
       const text = [
         `أهلاً ${customer.name} 🤍`,
         `شكراً إنك اخترت ${s.store_name || 'الجاويش'}، ويارب الشغل يعجبك.`,
@@ -44,7 +49,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
         rem > 0 ? `الباقي: ${money(rem)}` : 'خالص ✓',
         '',
         `تقدر تشوف الفاتورة وتحملها من هنا:`,
-        sig.data.signedUrl,
+        shortUrl,
         s.invoice_footer ? `\n${s.invoice_footer}` : null,
       ].filter(x => x !== null).join('\n')
       const url = `${whatsappLink(customer.phone)}?text=${encodeURIComponent(text)}`
