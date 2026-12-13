@@ -1,26 +1,61 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from './supabase'
-import { money, num, dbError } from './utils'
+import { money, num, dbError, whatsappLink } from './utils'
+import { elementToPdf, downloadFile } from './pdf'
 import { STATUS, PAY_KIND, remaining } from './orderUtils'
 
 const fmtDate = d => new Date(d + (d.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' })
 
 export default function Invoice({ order: o, items, payments, customer, settings, canEditSettings, onClose, onSettings }) {
   const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState('')
+  const paperRef = useRef(null)
   const s = settings || {}
   const rem = remaining(o)
+  const fileName = `فاتورة-الجاويش-${o.id}.pdf`
+  const caption = `أهلاً ${customer?.name || ''} 🤍\nمرفق فاتورة أوردرك رقم #${o.id} من ${s.store_name || 'الجاويش'}\nالإجمالي ${money(o.total)}${rem > 0 ? ` · الباقي ${money(rem)}` : ' · خالص ✓'}`
+
+  async function makePdf() {
+    return elementToPdf(paperRef.current, fileName)
+  }
+
+  async function send() {
+    setBusy('send'); setMsg('')
+    try {
+      const file = await makePdf()
+      if (navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: `فاتورة #${o.id}`, text: caption }) } catch (e) { if (e.name !== 'AbortError') throw e }
+      } else {
+        // الكمبيوتر: نحمّل الملف ونفتح محادثة العميل على واتساب
+        downloadFile(file)
+        if (customer?.phone) window.open(`${whatsappLink(customer.phone)}?text=${encodeURIComponent(caption)}`, '_blank')
+        setMsg('الفاتورة اتحملت PDF واتفتحت محادثة العميل على واتساب. اسحب الملف من التحميلات وحطه في المحادثة.')
+      }
+    } catch (e) { setMsg('حصلت مشكلة في عمل الـ PDF: ' + e.message) }
+    setBusy('')
+  }
+
+  async function download() {
+    setBusy('dl'); setMsg('')
+    try { downloadFile(await makePdf()) } catch (e) { setMsg('حصلت مشكلة في عمل الـ PDF: ' + e.message) }
+    setBusy('')
+  }
 
   return createPortal(
     <div className="invoice-screen">
       <div className="invoice-toolbar no-print">
         <button className="btn ghost" onClick={onClose}>← رجوع</button>
-        <div className="grow muted small">من شاشة الطباعة اختار "Save as PDF" علشان تحفظها PDF وتبعتها.</div>
+        <div className="grow" />
         {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المحل</button>}
-        <button className="btn primary" onClick={() => window.print()}>🖨️ طباعة / PDF</button>
+        <button className="btn ghost" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جاري التجهيز…' : '⬇️ تحميل PDF'}</button>
+        <button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>
+        <button className="btn primary" onClick={send} disabled={!!busy}>{busy === 'send' ? 'جاري التجهيز…' : '📤 إرسال PDF للعميل'}</button>
       </div>
+      {msg && <div className="invoice-msg no-print">{msg}</div>}
 
-      <div className="invoice-paper print-area">
+      <div className="invoice-paper print-area" ref={paperRef}>
         <header className="inv-head">
           <img src="./logo.png" alt="الجاويش" className="inv-logo" />
           <div className="inv-store">
