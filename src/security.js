@@ -45,7 +45,7 @@ export async function bioUnlock(uid) {
   const res = await navigator.credentials.get({
     publicKey: {
       challenge: rand(32), rpId: location.hostname, timeout: 60000, userVerification: 'required',
-      allowCredentials: [{ type: 'public-key', id: unb64(id), transports: ['internal', 'hybrid'] }],
+      allowCredentials: [{ type: 'public-key', id: unb64(id), transports: ['internal'] }],
     },
   })
   if (!res || !res.response?.authenticatorData) throw new Error('failed')

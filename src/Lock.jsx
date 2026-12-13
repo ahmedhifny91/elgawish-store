@@ -13,19 +13,32 @@ export function Welcome({ name }) {
   )
 }
 
+const FingerIcon = () => (
+  <svg viewBox="9 8 30 33" width="44" height="44" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+    <path d="M12 18c2.6-5 7.2-8 12-8s9.4 3 12 8" />
+    <path d="M15.5 33c-1.2-2.4-1.5-5-1.5-7 0-5.5 4.5-10 10-10s10 4.5 10 10c0 1.6-.1 3-.4 4.4" />
+    <path d="M19 37c-.9-2-1.5-4.8-1.5-8 0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5c0 3-.6 6-1.8 8.6" />
+    <path d="M24 29c0 4-.8 7.6-2.4 10.4" />
+    <path d="M34.5 34.5c-.6 1.8-1.4 3.4-2.3 4.8" />
+  </svg>
+)
+
 export function LockScreen({ session, name, onUnlock }) {
   const user = session.user
   const hasBio = bioEnabled(user.id)
+  const first = (name || '').trim().split(/\s+/)[0]
   const [pw, setPw] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPw, setShowPw] = useState(!hasBio)
 
-  async function bio() {
+  async function bio(auto = false) {
     setError('')
     try { await bioUnlock(user.id); touchActive(); onUnlock() }
-    catch { setError('تعذّر التحقق بالبصمة. يمكنك إدخال كلمة المرور.') }
+    catch { if (!auto) { setError('تعذّر التحقق بالبصمة، حاول مرة أخرى أو استخدم كلمة المرور.'); setShowPw(true) } }
   }
-  useEffect(() => { if (hasBio) bio() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // بعض الأجهزة بتسمح بالبصمة أوتوماتيك، والباقي محتاج ضغطة على الزرار
+  useEffect(() => { if (hasBio) bio(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function withPassword(e) {
     e.preventDefault(); setBusy(true); setError('')
@@ -36,19 +49,29 @@ export function LockScreen({ session, name, onUnlock }) {
   }
 
   return (
-    <div className="center-page lock-page">
-      <form className="card narrow form" onSubmit={withPassword}>
-        <img src="./logo.png" alt="الجاويش" className="logo-lg" />
-        <div className="lock-icon">🔒</div>
-        <h2 className="text-center">تم قفل النظام</h2>
-        <p className="muted text-center small">لحماية بياناتك، يُقفل النظام عند إعادة فتحه أو تحديث الصفحة، وبعد ١٥ دقيقة من عدم الاستخدام.</p>
-        {name && <div className="text-center bold">{name}</div>}
-        {hasBio && <button type="button" className="btn primary block" onClick={bio}>👆 الدخول بالبصمة / بصمة الوجه</button>}
-        <label>كلمة المرور<input type="password" value={pw} onChange={e => setPw(e.target.value)} autoFocus={!hasBio} autoComplete="current-password" /></label>
-        {error && <div className="alert">{error}</div>}
-        <button className={'btn block ' + (hasBio ? 'ghost' : 'primary')} disabled={busy || !pw}>{busy ? 'جارٍ التحقق…' : 'فتح القفل'}</button>
-        <button type="button" className="link" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
-      </form>
+    <div className="auth-screen">
+      <div className="auth-head">
+        <img src="./logo.png" alt="الجاويش" className="auth-logo" />
+        <h1 className="auth-title">أهلاً{first ? ` ${first}` : ''}</h1>
+      </div>
+      <div className="auth-body">
+        {hasBio && (
+          <div className="bio-wrap">
+            <button type="button" className="bio-btn" onClick={() => bio()} aria-label="الدخول بالبصمة"><FingerIcon /></button>
+            <div className="auth-hint">الدخول بالبصمة</div>
+          </div>
+        )}
+        {showPw ? (
+          <form className="auth-form" onSubmit={withPassword}>
+            <input type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="كلمة المرور" autoComplete="current-password" autoFocus={!hasBio} />
+            <button className="btn primary block" disabled={busy || !pw}>{busy ? 'جارٍ التحقق…' : 'دخول'}</button>
+          </form>
+        ) : (
+          <button type="button" className="auth-link" onClick={() => setShowPw(true)}>الدخول بكلمة المرور</button>
+        )}
+        {error && <div className="auth-error">{error}</div>}
+      </div>
+      <button type="button" className="auth-link auth-foot" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
     </div>
   )
 }
