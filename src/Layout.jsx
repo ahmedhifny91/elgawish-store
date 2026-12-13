@@ -8,6 +8,7 @@ import Materials from './Materials.jsx'
 import Products from './Products.jsx'
 import Purchases from './Purchases.jsx'
 import Orders from './Orders.jsx'
+import Accounts from './Accounts.jsx'
 
 const SECTIONS = [
   { id: 'home', label: 'الرئيسية', icon: '🏠', ready: true, perm: '*' },
@@ -16,7 +17,7 @@ const SECTIONS = [
   { id: 'purchases', label: 'فواتير المشتريات', short: 'المشتريات', icon: '🧾', ready: true, perm: ['materials.edit', 'materials.cost'] },
   { id: 'products', label: 'المنتجات والتسعير', short: 'المنتجات', icon: '🏷️', ready: true, perm: 'materials.view' },
   { id: 'orders', label: 'الأوردرات', icon: '📦', ready: true, perm: 'orders.view' },
-  { id: 'accounts', label: 'الحسابات', icon: '💰', ready: false, perm: 'accounts.view' },
+  { id: 'accounts', label: 'الحسابات', icon: '💰', ready: true, perm: ['accounts.view', 'expenses.edit'] },
   { id: 'users', label: 'المستخدمين', icon: '🔑', ready: true, perm: 'users.manage' },
 ]
 
@@ -76,6 +77,7 @@ export default function Layout({ session }) {
           : current.id === 'users' ? <Users myId={session.user.id} amOwner={me.is_owner} myPerms={perms} />
           : current.id === 'customers' ? <Customers can={can} />
           : current.id === 'orders' ? <Orders key={section + newOrderKey} can={can} openNew={newOrderKey > 0 && openNewOrder} />
+          : current.id === 'accounts' ? <Accounts can={can} />
           : current.id === 'materials' ? <Materials can={can} />
           : current.id === 'purchases' ? <Purchases can={can} />
           : current.id === 'products' ? <Products can={can} />

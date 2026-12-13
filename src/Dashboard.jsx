@@ -36,6 +36,11 @@ export default function Dashboard({ me, can, go }) {
           out.monthIn = (r.data || []).reduce((s, p) => s + (p.kind === 'refund' ? -1 : 1) * Number(p.amount), 0)
         }))
       }
+      if (can('accounts.view')) {
+        const ms = monthStart().slice(0, 10)
+        jobs.push(supabase.from('expenses').select('amount').gte('expense_date', ms).then(r => { out.monthExpenses = (r.data || []).reduce((s, e) => s + Number(e.amount), 0) }))
+        jobs.push(supabase.from('purchase_invoices').select('total').gte('invoice_date', ms).then(r => { out.monthPurch = (r.data || []).reduce((s, e) => s + Number(e.total), 0) }))
+      }
       if (can('materials.view')) {
         jobs.push(supabase.from('materials').select('id, name, unit, quantity, min_quantity, category').eq('active', true).then(r => { out.materials = r.data || [] }))
         jobs.push(supabase.from('products').select('id', { count: 'exact', head: true }).eq('active', true).then(r => { out.products = r.count ?? 0 }))
@@ -73,7 +78,9 @@ export default function Dashboard({ me, can, go }) {
     can('customers.view') && { icon: '👥', label: 'العملاء', value: num(d.customers, 0), sub: `+${num(d.newCustomers, 0)} الشهر ده`, to: 'customers' },
     can('orders.view') && { icon: '📦', label: 'أوردرات شغّالة', value: num(orders.length, 0), sub: overdue.length ? `⏰ ${overdue.length} متأخر` : `${num(d.monthOrders, 0)} أوردر الشهر ده`, warn: overdue.length > 0, to: 'orders' },
     can('orders.view') && { icon: '💵', label: 'فلوس هتتحصّل', value: money(toCollect), sub: 'باقي حساب الأوردرات', to: 'orders' },
-    can('accounts.view') && { icon: '📈', label: 'تحصيلات الشهر', value: money(d.monthIn || 0), sub: 'عرابين وباقي حساب', to: 'orders' },
+    can('accounts.view') && { icon: '📈', label: 'تحصيلات الشهر', value: money(d.monthIn || 0), sub: 'عرابين وباقي حساب', to: 'accounts' },
+    can('accounts.view') && (() => { const net = (d.monthIn || 0) - (d.monthPurch || 0) - (d.monthExpenses || 0)
+      return { icon: net >= 0 ? '💰' : '📉', label: 'صافي ربح الشهر', value: money(net), sub: net >= 0 ? '▲ الإيرادات − المصروفات' : '▼ المصروفات أكتر من الإيرادات', warn: net < 0, to: 'accounts' } })(),
     can('materials.view') && { icon: '🧵', label: 'الخامات', value: num(mats.length, 0), sub: low.length ? `⚠️ ${low.length} قربت تخلص` : '✓ المخزن تمام', warn: low.length > 0, to: 'materials' },
     can('materials.view') && { icon: '🏷️', label: 'المنتجات', value: num(d.products, 0), sub: 'منتج متسعّر', to: 'products' },
     can('materials.cost') && { icon: '💼', label: 'قيمة المخزن', value: money(stockValue), sub: 'بسعر التكلفة', to: 'materials' },

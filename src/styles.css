@@ -339,3 +339,36 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .pdf-mode .inv-logo { height: 80px; }
 .pdf-mode .inv-bottom, .pdf-mode .inv-title-row { flex-direction: row; }
 .pdf-mode .inv-meta div { min-width: 220px; }
+
+/* الحسابات */
+.kpi.static { cursor: default; }
+.kpi.static:hover { transform: none; box-shadow: none; border-color: var(--line); }
+.kpi.net.good { border-color: #b9dcbf; background: #f4fbf5; }
+.kpi.net.bad { border-color: #f3c2bd; background: #fdf4f3; }
+.kpi.net.good .kpi-value { color: var(--ok); }
+.kpi.net.bad .kpi-value { color: var(--danger); }
+.profit-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.profit-strip div { background: var(--bg); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.profit-strip span { color: var(--muted); font-size: .85rem; }
+.profit-strip b { font-size: 1.15rem; }
+.legend { display: flex; gap: 14px; font-size: .8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.in, .bar.in { background: #257de0; }
+.sw.out, .bar.out { background: #f47230; }
+.month-bars { display: flex; flex-direction: column; gap: 10px; }
+.mb-row { display: grid; grid-template-columns: 54px 1fr 110px; align-items: center; gap: 8px; }
+.mb-label { font-size: .85rem; color: var(--muted); }
+.mb-bars { display: flex; flex-direction: column; gap: 2px; }
+.bar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
+[dir="rtl"] .bar, html[dir="rtl"] .bar { border-radius: 4px 0 0 4px; }
+.mb-net { font-size: .8rem; font-weight: 700; text-align: left; }
+.cat-bars { display: flex; flex-direction: column; gap: 8px; }
+.cb-row { display: grid; grid-template-columns: 140px 1fr 100px; align-items: center; gap: 8px; font-size: .88rem; }
+.cb-track { background: var(--bg); border-radius: 4px; height: 12px; overflow: hidden; }
+.cb-bar { height: 100%; background: #f47230; border-radius: 4px 0 0 4px; }
+.cb-val { text-align: left; font-weight: 600; }
+.ledger-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.ledger-dot.in { background: #e3effc; color: #1b64be; }
+.ledger-dot.out { background: #fdeadf; color: #b4521d; }
+@media (max-width: 760px) { .cb-row { grid-template-columns: 100px 1fr 80px; } .mb-row { grid-template-columns: 44px 1fr 90px; } }
