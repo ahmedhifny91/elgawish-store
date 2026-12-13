@@ -15,25 +15,45 @@ export default function Invoice({ order: o, items, payments, customer, settings,
   const s = settings || {}
   const rem = remaining(o)
   const fileName = `فاتورة-الجاويش-${o.id}.pdf`
-  const caption = `أهلاً ${customer?.name || ''} 🤍\nمرفق فاتورة أوردرك رقم #${o.id} من ${s.store_name || 'الجاويش'}\nالإجمالي ${money(o.total)}${rem > 0 ? ` · الباقي ${money(rem)}` : ' · خالص ✓'}`
 
   async function makePdf() {
     return elementToPdf(paperRef.current, fileName)
   }
 
+  // يرفع الـ PDF (مخزن خاص) ويعمل لينك صالح ٣٠ يوم، ويفتح محادثة العميل والرسالة جاهزة
   async function send() {
+    if (!customer?.phone) { setMsg('العميل ملوش رقم تليفون'); return }
     setBusy('send'); setMsg('')
+    // نفتح الصفحة فوراً مع الضغطة علشان المتصفح ميمنعهاش
+    const win = window.open('', '_blank')
+    if (win) win.document.write('<p dir="rtl" style="font-family:sans-serif;padding:20px">جاري تجهيز الفاتورة…</p>')
     try {
       const file = await makePdf()
-      if (navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: `فاتورة #${o.id}`, text: caption }) } catch (e) { if (e.name !== 'AbortError') throw e }
-      } else {
-        // الكمبيوتر: نحمّل الملف ونفتح محادثة العميل على واتساب
-        downloadFile(file)
-        if (customer?.phone) window.open(`${whatsappLink(customer.phone)}?text=${encodeURIComponent(caption)}`, '_blank')
-        setMsg('الفاتورة اتحملت PDF واتفتحت محادثة العميل على واتساب. اسحب الملف من التحميلات وحطه في المحادثة.')
-      }
-    } catch (e) { setMsg('حصلت مشكلة في عمل الـ PDF: ' + e.message) }
+      const path = `orders/${o.id}/${crypto.randomUUID()}.pdf`
+      const up = await supabase.storage.from('invoices').upload(path, file, { contentType: 'application/pdf' })
+      if (up.error) throw up.error
+      const sig = await supabase.storage.from('invoices').createSignedUrl(path, 60 * 60 * 24 * 30, { download: fileName })
+      if (sig.error) throw sig.error
+      const text = [
+        `أهلاً ${customer.name} 🤍`,
+        `شكراً إنك اخترت ${s.store_name || 'الجاويش'}، ويارب الشغل يعجبك.`,
+        '',
+        `🧾 فاتورة أوردرك رقم #${o.id}`,
+        `الإجمالي: ${money(o.total)}`,
+        Number(o.paid) > 0 ? `المدفوع: ${money(o.paid)}` : null,
+        rem > 0 ? `الباقي: ${money(rem)}` : 'خالص ✓',
+        '',
+        `تقدر تشوف الفاتورة وتحملها من هنا:`,
+        sig.data.signedUrl,
+        s.invoice_footer ? `\n${s.invoice_footer}` : null,
+      ].filter(x => x !== null).join('\n')
+      const url = `${whatsappLink(customer.phone)}?text=${encodeURIComponent(text)}`
+      if (win) win.location.href = url
+      else window.location.href = url
+    } catch (e) {
+      if (win) win.close()
+      setMsg('حصلت مشكلة في تجهيز الفاتورة: ' + e.message)
+    }
     setBusy('')
   }
 
@@ -51,7 +71,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
         {canEditSettings && <button className="btn ghost" onClick={() => setEditing(true)}>⚙️ بيانات المحل</button>}
         <button className="btn ghost" onClick={download} disabled={!!busy}>{busy === 'dl' ? 'جاري التجهيز…' : '⬇️ تحميل PDF'}</button>
         <button className="btn ghost" onClick={() => window.print()}>🖨️ طباعة</button>
-        <button className="btn primary" onClick={send} disabled={!!busy}>{busy === 'send' ? 'جاري التجهيز…' : '📤 إرسال PDF للعميل'}</button>
+        <button className="btn primary" onClick={send} disabled={!!busy}>{busy === 'send' ? 'جاري التجهيز…' : '💬 إرسال على واتساب'}</button>
       </div>
       {msg && <div className="invoice-msg no-print">{msg}</div>}
 
