@@ -17,9 +17,11 @@ Deno.serve(async (req) => {
   const { title, body, perm, url: link, tag, exclude } = await req.json().catch(() => ({}))
   if (!title) return new Response('bad request', { status: 400 })
 
-  const { data: profiles } = await admin.from('profiles').select('id, is_owner, permissions')
+  // المالك والمدير بيوصلهم كل الإشعارات حتى لو هم اللي سجّلوا العملية، والباقي حسب صلاحياته
+  const { data: profiles } = await admin.from('profiles').select('id, is_owner, job_title, permissions')
   const ids = (profiles || [])
-    .filter((p) => p.id !== exclude && (p.is_owner || perm === ALL || (p.permissions || []).includes(perm)))
+    .filter((p) => p.is_owner || (p.job_title || '').trim() === 'مدير' ||
+      (p.id !== exclude && (perm === ALL || (p.permissions || []).includes(perm))))
     .map((p) => p.id)
   if (!ids.length) return Response.json({ sent: 0 })
 
