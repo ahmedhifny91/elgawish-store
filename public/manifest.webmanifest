@@ -1,6 +1,6 @@
 {
-  "name": "الجاويش هاند ميد ستور - نظام الإدارة",
-  "short_name": "الجاويش",
+  "name": "El Gawish Store",
+  "short_name": "El Gawish Store",
   "description": "نظام إدارة العملاء والطلبات والمخزون والحسابات",
   "lang": "ar",
   "dir": "rtl",
@@ -11,8 +11,23 @@
   "background_color": "#ffffff",
   "theme_color": "#8d3325",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

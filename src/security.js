@@ -27,7 +27,7 @@ export const disableBio = uid => localStorage.removeItem(bioKey(uid))
 export async function enableBio(user, displayName) {
   const cred = await navigator.credentials.create({
     publicKey: {
-      rp: { name: 'الجاويش', id: location.hostname },
+      rp: { name: 'El Gawish Store', id: location.hostname },
       user: { id: new TextEncoder().encode(user.id).slice(0, 64), name: user.email, displayName: displayName || user.email },
       challenge: rand(32),
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
