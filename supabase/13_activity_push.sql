@@ -1,0 +1,8 @@
+-- طُبِّق عبر Supabase MCP بتاريخ 2026-12-13 (migrations: activity_log, push_notifications)
+-- 1) activity_log + trigger trg_activity_log على: customers, materials, products, tools, orders, payments,
+--    expenses, purchase_invoices, store_settings, stock_movements (صرف/جرد يدوي فقط). العرض لصلاحية users.manage.
+-- 2) push_subscriptions (كل مستخدم يدير اشتراكاته) + push_config() للـ service_role فقط (مفاتيح VAPID والمفتاح السري في Vault:
+--    vapid_public, vapid_private, notify_secret — القيم غير محفوظة في الريبو).
+-- 3) notify_push(title, body, perm, url, tag) بيبعت عبر pg_net لـ Edge Function "notify".
+-- 4) trg_notify: منتج جديد، عميل جديد، طلب جديد/تغيير حالته، دفعة، مصروف.
+-- 5) notify_daily() عبر pg_cron يومياً 07:00 UTC (٩ صباحاً بتوقيت القاهرة): مواعيد التسليم والخامات الناقصة.

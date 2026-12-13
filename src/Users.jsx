@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLive } from './live'
 import { supabase, LOGIN_DOMAIN } from './supabase'
 import { Modal } from './Modal.jsx'
 import { formatDate } from './utils'
@@ -24,6 +25,7 @@ export default function Users({ myId, amOwner, myPerms }) {
   const [editing, setEditing] = useState(null) // 'new' | user
   const [pwFor, setPwFor] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  const [tab, setTab] = useState('users')
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
@@ -42,10 +44,14 @@ export default function Users({ myId, amOwner, myPerms }) {
     <div>
       <div className="page-head">
         <div><h1>المستخدمون والصلاحيات</h1><div className="muted">إدارة حسابات الدخول والمسميات الوظيفية وصلاحيات كل مستخدم</div></div>
-        <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ مستخدم جديد</button></div>
+        {tab === 'users' && <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ مستخدم جديد</button></div>}
+      </div>
+      <div className="tabs" style={{ marginBottom: 12 }}>
+        <button className={'tab' + (tab === 'users' ? ' on' : '')} onClick={() => setTab('users')}>👥 المستخدمون</button>
+        <button className={'tab' + (tab === 'log' ? ' on' : '')} onClick={() => setTab('log')}>📋 سجل النشاط</button>
       </div>
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
-      {loading ? <div className="spinner" /> : (
+      {tab === 'log' ? <ActivityLog users={users} /> : loading ? <div className="spinner" /> : (
         <div className="list">
           {users.map(u => (
             <div key={u.id} className={'card row' + (u.banned ? ' dimmed' : '')}>
@@ -210,5 +216,85 @@ function SetPassword({ user, onClose }) {
         </div>
       </form>
     </Modal>
+  )
+}
+
+/* ============================== سجل النشاط ============================== */
+
+const ACT_ICON = { insert: '➕', update: '✏️', delete: '🗑️' }
+const ENTITY = {
+  customers: 'العملاء', materials: 'الخامات', stock_movements: 'المخزون', products: 'المنتجات', tools: 'الأدوات',
+  orders: 'الطلبات', payments: 'الدفعات', expenses: 'المصروفات', purchase_invoices: 'المشتريات', store_settings: 'الإعدادات',
+}
+const dayKey = ts => new Date(ts).toLocaleDateString('en-CA')
+const dayLabel = k => {
+  const today = new Date().toLocaleDateString('en-CA')
+  const y = new Date(Date.now() - 864e5).toLocaleDateString('en-CA')
+  if (k === today) return 'اليوم'
+  if (k === y) return 'أمس'
+  return new Date(k + 'T00:00:00').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+function ActivityLog({ users }) {
+  const [rows, setRows] = useState(null)
+  const [who, setWho] = useState('')
+  const [what, setWhat] = useState('')
+  const [limit, setLimit] = useState(200)
+
+  const load = useCallback(async () => {
+    let q = supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(limit)
+    if (who) q = q.eq('user_id', who)
+    if (what) q = q.eq('entity', what)
+    const { data } = await q
+    setRows(data || [])
+  }, [who, what, limit])
+  useEffect(() => { load() }, [load])
+  useLive(['activity_log'], load)
+
+  const name = Object.fromEntries(users.map(u => [u.id, u.full_name || displayLogin(u.email)]))
+  const groups = []
+  ;(rows || []).forEach(r => {
+    const k = dayKey(r.created_at)
+    if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, items: [] })
+    groups[groups.length - 1].items.push(r)
+  })
+
+  return (
+    <div>
+      <div className="log-filters">
+        <select value={who} onChange={e => setWho(e.target.value)}>
+          <option value="">كل المستخدمين</option>
+          {users.map(u => <option key={u.id} value={u.id}>{name[u.id]}</option>)}
+        </select>
+        <select value={what} onChange={e => setWhat(e.target.value)}>
+          <option value="">كل الأقسام</option>
+          {Object.entries(ENTITY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      </div>
+      {!rows ? <div className="spinner" /> : rows.length === 0 ? (
+        <div className="card empty"><div className="big-icon">📋</div><p className="muted">لا توجد عمليات مسجّلة بعد. سيظهر هنا كل ما يضيفه المستخدمون أو يعدّلونه أو يحذفونه.</p></div>
+      ) : (
+        <>
+          {groups.map(g => (
+            <div key={g.k} className="log-day">
+              <div className="log-day-label">{dayLabel(g.k)}</div>
+              <div className="card log-list">
+                {g.items.map(r => (
+                  <div key={r.id} className={'log-row a-' + r.action}>
+                    <span className="log-icon">{ACT_ICON[r.action]}</span>
+                    <div className="grow">
+                      <div>{r.summary}</div>
+                      <div className="muted small">{name[r.user_id] || 'مستخدم'} · {ENTITY[r.entity] || r.entity}</div>
+                    </div>
+                    <span className="muted small log-time">{new Date(r.created_at).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          {rows.length >= limit && <button className="btn ghost block" onClick={() => setLimit(l => l + 200)}>عرض المزيد</button>}
+        </>
+      )}
+    </div>
   )
 }

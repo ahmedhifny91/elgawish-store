@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './live'
+import { pushState, enablePush } from './push'
 import { money, num } from './utils'
 import { STATUS, remaining, isOverdue, shortDate } from './orderUtils'
 
@@ -113,6 +114,8 @@ export default function Dashboard({ me, can, go }) {
         )}
       </div>
 
+      <PushBanner />
+
       <div className="kpis">
         {tiles.map(t => (
           <button key={t.label} className={'kpi' + (t.soon ? ' soon-tile' : '')} onClick={() => t.to && go(t.to)} disabled={!t.to}>
@@ -172,6 +175,36 @@ export default function Dashboard({ me, can, go }) {
           </section>
         )}
       </div>
+    </div>
+  )
+}
+
+function PushBanner() {
+  const [state, setState] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { pushState().then(setState) }, [])
+  if (!state || state === 'on' || state === 'unsupported' || sessionStorage.getItem('elg_push_hide')) return null
+  async function on() {
+    setBusy(true); setMsg('')
+    try { await enablePush(); setState('on') }
+    catch { setMsg('لم يتم التفعيل. تأكد من السماح بالإشعارات لهذا التطبيق من إعدادات الجهاز.') }
+    setBusy(false)
+  }
+  return (
+    <div className="push-banner">
+      <span className="push-ic">🔔</span>
+      <div className="grow">
+        <div className="bold">تفعيل الإشعارات على هذا الجهاز</div>
+        <div className="muted small">
+          {state === 'needs-install' ? 'على الآيفون: ثبّت التطبيق أولاً من زر المشاركة ← "إضافة إلى الشاشة الرئيسية"، ثم افتحه من الأيقونة وفعّل الإشعارات.'
+            : state === 'denied' ? 'الإشعارات محظورة لهذا الموقع. يمكنك السماح بها من إعدادات المتصفح أو التطبيق.'
+            : 'تنبيهات فورية بالطلبات الجديدة وتغيير حالاتها والمنتجات والدفعات، وتذكير يومي بمواعيد التسليم.'}
+        </div>
+        {msg && <div className="small neg">{msg}</div>}
+      </div>
+      {state === 'off' && <button className="btn primary small" disabled={busy} onClick={on}>{busy ? 'جارٍ…' : 'تفعيل'}</button>}
+      <button className="icon-btn sm" title="إخفاء" onClick={() => { sessionStorage.setItem('elg_push_hide', '1'); setState('on') }}>✕</button>
     </div>
   )
 }

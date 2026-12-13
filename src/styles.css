@@ -423,3 +423,20 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .auth-link { background: none; border: 0; color: var(--brand); font: inherit; font-size: .95rem; cursor: pointer; padding: 6px; }
 .auth-error { width: 100%; text-align: center; color: var(--danger); font-size: .9rem; line-height: 1.6; }
 .auth-foot { margin-top: 16px; }
+
+/* ===== سجل النشاط ===== */
+.log-filters { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.log-filters select { flex: 1 1 160px; }
+.log-day { margin-bottom: 14px; }
+.log-day-label { font-weight: 700; color: var(--muted); font-size: .85rem; margin: 0 4px 6px; }
+.log-list { padding: 4px 12px; }
+.log-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.log-row:last-child { border-bottom: 0; }
+.log-icon { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: .85rem; flex-shrink: 0; background: var(--bg); }
+.log-row.a-insert .log-icon { background: #e8f5e9; }
+.log-row.a-delete .log-icon { background: #fdecea; }
+.log-time { white-space: nowrap; }
+
+/* ===== شريط تفعيل الإشعارات ===== */
+.push-banner { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-inline-start: 4px solid var(--brand); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
+.push-ic { font-size: 1.4rem; }
