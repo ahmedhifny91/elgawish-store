@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import { Modal } from './Modal.jsx'
 import Invoice from './Invoice.jsx'
-import { parseNum, num, money, normalizePhone, whatsappLink, dbError } from './utils'
-import { STATUSES, STATUS, FLOW, METHODS, PAY_KIND, remaining, isOverdue, shortDate, whatsappInvoiceText } from './orderUtils'
+import { parseNum, num, money, normalizePhone, dbError } from './utils'
+import { STATUSES, STATUS, FLOW, METHODS, PAY_KIND, remaining, isOverdue, shortDate } from './orderUtils'
 
 const TABS = [
   { id: 'active', label: 'الشغّالة' },
@@ -400,8 +400,6 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
     if (error) setError(dbError(error)); else onChanged()
   }
 
-  const waText = whatsappInvoiceText(o, items, customer, settings)
-  const waUrl = customer ? `${whatsappLink(customer.phone)}?text=${encodeURIComponent(waText)}` : null
 
   if (printing) return <Invoice order={o} items={items} payments={payments} customer={customer} settings={settings} canEditSettings={can('users.manage')} onClose={() => setPrinting(false)} onSettings={s => setSettings(s)} />
 
@@ -481,7 +479,6 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             <button className="btn primary" disabled={busy} onClick={() => setStatus(next)}>{nextLabel[next]}</button>
           )}
           <button className="btn ghost" onClick={() => setPrinting(true)}>🧾 الفاتورة</button>
-          {waUrl && <a className="btn ghost" href={waUrl} target="_blank" rel="noreferrer">💬 واتساب</a>}
           {can('orders.edit') && o.status !== 'cancelled' && <button className="btn ghost" onClick={onEdit}>✏️ تعديل</button>}
           {can('orders.edit') && (
             <select className="status-select" value={o.status} disabled={busy} onChange={e => e.target.value === 'cancelled' ? setConfirm({ type: 'cancel' }) : setStatus(e.target.value)}>
