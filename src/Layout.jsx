@@ -23,7 +23,7 @@ const SECTIONS = [
   { id: 'users', label: 'المستخدمون', icon: '🔑', ready: true, perm: 'users.manage' },
 ]
 
-export default function Layout({ session }) {
+export default function Layout({ session, onLock }) {
   const [section, setSection] = useState('home')
   const [me, setMe] = useState(null)
   const [newOrderKey, setNewOrderKey] = useState(0)
@@ -61,13 +61,17 @@ export default function Layout({ session }) {
         <div className="user-box">
           <div className="bold">{me.full_name}</div>
           <div className="muted small">{me.job_title}</div>
-          <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
+          <div className="user-actions">
+            <button className="btn ghost small" onClick={onLock} title="قفل النظام">🔒 قفل</button>
+            <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
+          </div>
         </div>
       </aside>
       <main className="content">
         <header className="topbar">
           <img src="./logo.png" alt="" className="logo-xs" />
           <span className="bold">{current?.label}</span>
+          <button className="btn ghost small" onClick={onLock} title="قفل النظام">🔒</button>
           <button className="btn ghost small" onClick={() => supabase.auth.signOut()}>تسجيل الخروج</button>
         </header>
         {!current ? (

@@ -391,3 +391,17 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .life-bar > div.near { background: #e0a100; }
 .life-bar > div.over { background: #c0392b; }
 .tool-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ===== الترحيب والقفل ===== */
+.welcome { position: fixed; inset: 0; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 24px; animation: wfade .5s ease; z-index: 100; }
+.welcome-logo { width: min(260px, 70vw); margin-bottom: 18px; animation: wrise .8s ease; }
+.welcome h1 { color: var(--brand); margin: 0; font-size: 1.6rem; }
+.welcome p { color: var(--muted); margin: 0; }
+.welcome-bar { width: 140px; height: 4px; background: var(--brand-soft); border-radius: 4px; margin-top: 22px; overflow: hidden; }
+.welcome-bar span { display: block; height: 100%; width: 0; background: var(--brand); border-radius: 4px; animation: wbar 2s ease forwards; }
+@keyframes wfade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes wrise { from { opacity: 0; transform: translateY(12px) } to { opacity: 1; transform: none } }
+@keyframes wbar { to { width: 100% } }
+.lock-page .lock-icon { font-size: 2rem; text-align: center; }
+.lock-page .form { gap: 10px; }
+.user-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }

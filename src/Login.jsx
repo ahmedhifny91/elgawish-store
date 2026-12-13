@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase, toEmail } from './supabase'
+import { touchActive } from './security'
 
 export default function Login() {
   const [login, setLogin] = useState('')
@@ -10,6 +11,7 @@ export default function Login() {
   async function submit(e) {
     e.preventDefault()
     setBusy(true); setError('')
+    touchActive()
     const { error } = await supabase.auth.signInWithPassword({ email: toEmail(login), password })
     setBusy(false)
     if (error) setError('اسم المستخدم أو كلمة المرور غير صحيحة')
