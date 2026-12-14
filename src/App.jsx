@@ -69,7 +69,7 @@ function StaffApp() {
       </div>
     )
   }
-  if (session === undefined) return <div className="center-page"><div className="spinner" /></div>
+  if (session === undefined) return <div className="auth-screen boot"><img src="./logo.png" alt="El Gawish Store" className="auth-logo" /><div className="spinner" /></div>
   if (!session) return <Login />
   if (locked) return <LockScreen session={session} name={name} onUnlock={() => setLocked(false)} />
   if (welcome) return <Welcome name={name} />

@@ -13,11 +13,18 @@
     <meta name="apple-mobile-web-app-title" content="El Gawish Store" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <title>El Gawish Store</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- شاشة مبدئية تظهر فوراً لحد ما التطبيق يحمّل -->
+      <div style="position:fixed;inset:0;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
+        <img src="./logo.png" alt="El Gawish Store" style="width:min(230px,62vw)" />
+        <div style="width:28px;height:28px;border:3px solid #f6ebe7;border-top-color:#8d3325;border-radius:50%;animation:bootspin .8s linear infinite"></div>
+      </div>
+      <style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
