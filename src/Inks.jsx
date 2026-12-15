@@ -63,7 +63,7 @@ export default function Inks({ canExpense, onCost }) {
               </div>
               <div className={'ink-qty' + (q <= 0 ? ' neg' : q <= 1 ? ' low' : '')}>{num(q, 0)} <span className="small">عبوة</span></div>
               <div className="muted small">
-                {Number(x.avg_cost) > 0 ? <>متوسط سعر العبوة {money(x.avg_cost)}</> : 'لم يُسجَّل شراء بعد'}
+                {Number(x.avg_cost) > 0 ? <>متوسط سعر العبوة {money(x.avg_cost)}</> : <span className="neg">لم يُحدَّد سعر العبوة (اضغط ✏️)</span>}
                 <br />تكفي العبوة {num(x.orders_per_bottle, 0)} طلب · {money(x.per_order_cost)} للطلب
                 {last[x.id] && <><br />آخر نفاد: {shortDate(last[x.id])}</>}
                 {!x.active && <><br />موقوف</>}
@@ -156,6 +156,7 @@ function InkForm({ ink, next, onClose, onSaved }) {
     name: ink?.name || '', color: ink?.color || '#9e9e9e', ink_type: ink?.ink_type || INK_TYPES[0],
     orders_per_bottle: ink ? String(Number(ink.orders_per_bottle)) : '50',
     quantity: ink ? String(Number(ink.quantity)) : '0',
+    avg_cost: ink && Number(ink.avg_cost) > 0 ? String(Number(Number(ink.avg_cost).toFixed(2))) : '',
     in_set: ink?.in_set ?? true, active: ink?.active ?? true,
   })
   const [error, setError] = useState('')
@@ -165,11 +166,13 @@ function InkForm({ ink, next, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault(); setError('')
     const life = parseNum(f.orders_per_bottle), q = parseNum(f.quantity)
+    const price = f.avg_cost.trim() === '' ? 0 : parseNum(f.avg_cost)
+    if (!(price >= 0)) return setError('يرجى إدخال سعر العبوة بشكل صحيح')
     if (!f.name.trim()) return setError('يرجى إدخال اسم اللون')
     if (!(life > 0)) return setError('يرجى إدخال عدد الطلبات التي تكفيها العبوة')
     if (!(q >= 0)) return setError('يرجى إدخال الرصيد بشكل صحيح')
     setBusy(true)
-    const payload = { name: f.name.trim(), ink_type: f.ink_type, color: f.color, orders_per_bottle: life, quantity: q, in_set: f.in_set, active: f.active }
+    const payload = { name: f.name.trim(), ink_type: f.ink_type, color: f.color, orders_per_bottle: life, quantity: q, avg_cost: price, in_set: f.in_set, active: f.active }
     const { error } = isNew
       ? await supabase.from('inks').insert({ ...payload, sort: next })
       : await supabase.from('inks').update(payload).eq('id', ink.id)
@@ -201,6 +204,8 @@ function InkForm({ ink, next, onClose, onSaved }) {
           <label>تكفي العبوة (عدد الطلبات) *<input value={f.orders_per_bottle} onChange={e => setF({ ...f, orders_per_bottle: e.target.value })} inputMode="decimal" /></label>
           <label>الرصيد الحالي (عبوة)<input value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} inputMode="decimal" /></label>
         </div>
+        <label>سعر العبوة الواحدة (ج.م)<input value={f.avg_cost} onChange={e => setF({ ...f, avg_cost: e.target.value })} inputMode="decimal" placeholder="مثال: 50" /></label>
+        {parseNum(f.avg_cost) > 0 && parseNum(f.orders_per_bottle) > 0 && <div className="hint-box">نصيب كل طلب من هذا اللون: <b>{money(parseNum(f.avg_cost) / parseNum(f.orders_per_bottle))}</b></div>}
         <div className="muted small">يُستخدم عدد الطلبات لحساب نصيب كل طلب من سعر العبوة. لإضافة عبوات مشتراة استخدم «+ أداة جديدة» ثم «أحبار» حتى يُحتسب سعرها.</div>
         <label className="check"><input type="checkbox" checked={f.in_set} onChange={e => setF({ ...f, in_set: e.target.checked })} /> ضمن المجموعة (يُضاف عند شراء مجموعة كاملة)</label>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشط (ألغِ التحديد إذا توقف استخدام هذا اللون)</label>}
