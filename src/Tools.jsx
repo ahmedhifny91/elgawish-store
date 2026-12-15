@@ -4,9 +4,9 @@ import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, shortDate } from './orderUtils'
-import Inks from './Inks.jsx'
+import Inks, { InkPurchase } from './Inks.jsx'
 
-const CATS = ['طباعة', 'قوالب', 'أجهزة ومعدات', 'أدوات يدوية', 'أخرى']
+const CATS = ['طباعة', 'أحبار', 'قوالب', 'أجهزة ومعدات', 'أدوات يدوية', 'أخرى']
 const todayStr = () => new Date().toLocaleDateString('en-CA')
 
 export default function Tools({ can }) {
@@ -168,11 +168,12 @@ function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
 
   return (
     <Modal title={isNew ? 'أداة / مستلزم جديد' : `تعديل ${tool.name}`} onClose={onClose}>
+      <div className="chips" style={{ marginBottom: 10 }}>
+        {CATS.filter(c => isNew || c !== 'أحبار').map(c => <button type="button" key={c} className={'chip' + (f.category === c ? ' on' : '')} onClick={() => setF({ ...f, category: f.category === c ? '' : c })}>{c}</button>)}
+      </div>
+      {isNew && f.category === 'أحبار' ? <InkPurchase canExpense={canExpense} onClose={onClose} onSaved={onSaved} /> : (
       <form className="form" onSubmit={save}>
         <label>الاسم *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: طابعة إبسون، قالب شمع على شكل قلب" autoFocus={isNew} /></label>
-        <div className="chips">
-          {CATS.map(c => <button type="button" key={c} className={'chip' + (f.category === c ? ' on' : '')} onClick={() => setF({ ...f, category: f.category === c ? '' : c })}>{c}</button>)}
-        </div>
         <div className="two even">
           <label>السعر (ج.م) *<input value={f.price} onChange={e => setF({ ...f, price: e.target.value })} inputMode="decimal" /></label>
           <label>العمر التقديري (عدد الطلبات) *<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" placeholder="مثال: 300" /></label>
@@ -190,6 +191,7 @@ function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
           <button className="btn primary" disabled={busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ'}</button>
         </div>
       </form>
+      )}
       {confirmDel && (
         <Modal title={`حذف ${tool.name}`} onClose={() => setConfirmDel(false)}>
           <p>هل أنت متأكد؟ إذا كانت الأداة محتسبة على طلبات سابقة فستُزال تكلفتها منها.</p>
