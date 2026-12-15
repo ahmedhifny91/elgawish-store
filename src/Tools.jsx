@@ -4,8 +4,9 @@ import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, shortDate } from './orderUtils'
+import Inks from './Inks.jsx'
 
-const CATS = ['طباعة وأحبار', 'قوالب', 'أجهزة ومعدات', 'أدوات يدوية', 'أخرى']
+const CATS = ['طباعة', 'قوالب', 'أجهزة ومعدات', 'أدوات يدوية', 'أخرى']
 const todayStr = () => new Date().toLocaleDateString('en-CA')
 
 export default function Tools({ can }) {
@@ -17,6 +18,7 @@ export default function Tools({ can }) {
   const [editing, setEditing] = useState(null)
   const [renewing, setRenewing] = useState(null)
   const [showOff, setShowOff] = useState(false)
+  const [inkCost, setInkCost] = useState(0)
 
   const load = useCallback(async () => {
     const [t, u] = await Promise.all([
@@ -34,7 +36,7 @@ export default function Tools({ can }) {
   useLive(['tools', 'order_tools'], load)
 
   const shown = tools.filter(t => showOff || t.active)
-  const autoSum = tools.filter(t => t.active && t.auto_apply).reduce((s, t) => s + Number(t.per_use_cost), 0)
+  const autoSum = tools.filter(t => t.active && t.auto_apply).reduce((s, t) => s + Number(t.per_use_cost), 0) + inkCost
 
   return (
     <div>
@@ -46,6 +48,9 @@ export default function Tools({ can }) {
         <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ أداة جديدة</button></div>
       </div>
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
+      <Inks canExpense={canExpense} onCost={setInkCost} />
+
+      <div className="section-title" style={{ margin: '18px 0 8px' }}>🧰 الأدوات والأجهزة</div>
       {tools.some(t => !t.active) && (
         <label className="check" style={{ marginBottom: 8 }}><input type="checkbox" checked={showOff} onChange={e => setShowOff(e.target.checked)} /> عرض الأدوات الموقوفة</label>
       )}
@@ -53,7 +58,7 @@ export default function Tools({ can }) {
       {loading ? <div className="spinner" /> : shown.length === 0 ? (
         <div className="card empty">
           <div className="big-icon">🧰</div>
-          <p className="muted">أضف الأدوات والمستلزمات التي تُستهلك أثناء العمل، مثل الطابعة والأحبار والقوالب.<br />
+          <p className="muted">أضف الأدوات والمستلزمات التي تُستهلك أثناء العمل، مثل الطابعة والقوالب.<br />
             أدخل سعرها والعدد التقريبي للطلبات التي تكفيها، وسيحتسب النظام نصيب كل طلب منها في التكلفة والربح.</p>
         </div>
       ) : (
@@ -100,7 +105,7 @@ export default function Tools({ can }) {
   )
 }
 
-function ExpenseFields({ e, setE }) {
+export function ExpenseFields({ e, setE }) {
   return (
     <>
       <label className="check"><input type="checkbox" checked={e.on} onChange={x => setE({ ...e, on: x.target.checked })} /> تسجيل السعر ضمن المصروفات (أدوات ومعدات)</label>
@@ -164,7 +169,7 @@ function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
   return (
     <Modal title={isNew ? 'أداة / مستلزم جديد' : `تعديل ${tool.name}`} onClose={onClose}>
       <form className="form" onSubmit={save}>
-        <label>الاسم *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: طابعة إبسون، عبوة حبر أسود، قالب شمع على شكل قلب" autoFocus={isNew} /></label>
+        <label>الاسم *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: طابعة إبسون، قالب شمع على شكل قلب" autoFocus={isNew} /></label>
         <div className="chips">
           {CATS.map(c => <button type="button" key={c} className={'chip' + (f.category === c ? ' on' : '')} onClick={() => setF({ ...f, category: f.category === c ? '' : c })}>{c}</button>)}
         </div>
@@ -174,7 +179,7 @@ function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
         </div>
         {per != null && <div className="hint-box">نصيب كل طلب: <b>{money(per)}</b>{!isNew && Number(tool.price) !== price && ' (يُطبَّق السعر الجديد على الطلبات القادمة فقط)'}</div>}
         <label className="check"><input type="checkbox" checked={f.auto_apply} onChange={e => setF({ ...f, auto_apply: e.target.checked })} /> تُحتسب تلقائياً على كل طلب جديد</label>
-        <div className="muted small">{f.auto_apply ? 'مثل الطابعة والحبر المستخدمين في كل طلب.' : 'مثل قالب معيّن: يُضاف يدوياً من شاشة الطلب عند استخدامه.'}</div>
+        <div className="muted small">{f.auto_apply ? 'مثل الطابعة المستخدمة في كل طلب.' : 'مثل قالب معيّن: يُضاف يدوياً من شاشة الطلب عند استخدامه.'}</div>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشطة (ألغِ التحديد إذا تعطّلت الأداة أو توقف استخدامها)</label>}
         <label>ملاحظات<input value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
         {isNew && canExpense && <ExpenseFields e={exp} setE={setExp} />}

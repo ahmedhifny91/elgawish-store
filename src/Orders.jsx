@@ -619,22 +619,27 @@ export const orderCost = c => c ? Number(c.materials_cost) + Number(c.extra_cost
 function OrderTools({ orderId, onChanged }) {
   const [rows, setRows] = useState([])
   const [tools, setTools] = useState([])
+  const [ink, setInk] = useState(null)
+  const [inkRate, setInkRate] = useState(0)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
-    const [r, t] = await Promise.all([
+    const [r, t, oi, ik] = await Promise.all([
       supabase.from('order_tools').select('tool_id, uses, cost').eq('order_id', orderId),
       supabase.from('tools').select('id, name, category, per_use_cost, active').order('name'),
+      supabase.from('order_inks').select('cost').eq('order_id', orderId).maybeSingle(),
+      supabase.from('inks').select('per_order_cost').eq('active', true),
     ])
-    setRows(r.data || []); setTools(t.data || [])
+    setRows(r.data || []); setTools(t.data || []); setInk(oi.data || null)
+    setInkRate((ik.data || []).reduce((s, x) => s + Number(x.per_order_cost), 0))
   }, [orderId])
   useEffect(() => { load() }, [load])
-  useLive(['order_tools', 'tools'], load)
+  useLive(['order_tools', 'tools', 'order_inks', 'inks'], load)
 
   const byId = Object.fromEntries(tools.map(t => [t.id, t]))
   const used = new Set(rows.map(r => r.tool_id))
-  const total = rows.reduce((s, r) => s + Number(r.cost), 0)
+  const total = rows.reduce((s, r) => s + Number(r.cost), 0) + Number(ink?.cost || 0)
 
   async function run(q) {
     setError('')
@@ -646,14 +651,24 @@ function OrderTools({ orderId, onChanged }) {
   const setUses = (id, v) => { const n = parseNum(v); if (n > 0) run(supabase.from('order_tools').update({ uses: n }).eq('order_id', orderId).eq('tool_id', id)) }
   const remove = id => run(supabase.from('order_tools').delete().eq('order_id', orderId).eq('tool_id', id))
 
-  if (!tools.length && !rows.length) return null
+  const addInk = () => run(supabase.from('order_inks').insert({ order_id: orderId }))
+  const removeInk = () => run(supabase.from('order_inks').delete().eq('order_id', orderId))
+
+  if (!tools.length && !rows.length && !ink && !(inkRate > 0)) return null
   return (
     <div className="tools-box">
       <div className="tools-head">
         <div className="section-title">🧰 أدوات ومستهلكات <span className="muted small">({money(total)})</span></div>
         <button className="btn ghost small" onClick={() => setOpen(!open)}>{open ? 'تم' : '✏️ تعديل'}</button>
       </div>
-      {rows.length === 0 && <div className="muted small">لا توجد أدوات محتسبة على هذا الطلب.</div>}
+      {rows.length === 0 && !ink && <div className="muted small">لا توجد أدوات محتسبة على هذا الطلب.</div>}
+      {ink && (
+        <div className="pay-line">
+          <div className="grow">🖨️ أحبار الطابعة</div>
+          <b>{money(ink.cost)}</b>
+          {open && <button className="icon-btn sm" title="إزالة" onClick={removeInk}>✕</button>}
+        </div>
+      )}
       {rows.map(r => (
         <div key={r.tool_id} className="pay-line">
           <div className="grow">{byId[r.tool_id]?.name || 'أداة'}</div>
@@ -666,6 +681,7 @@ function OrderTools({ orderId, onChanged }) {
       ))}
       {open && (
         <div className="chips">
+          {!ink && inkRate > 0 && <button className="chip" onClick={addInk}>+ أحبار الطابعة <span className="chip-unit">{money(inkRate)}</span></button>}
           {tools.filter(t => t.active && !used.has(t.id)).map(t => (
             <button key={t.id} className="chip" onClick={() => add(t.id)}>+ {t.name} <span className="chip-unit">{money(t.per_use_cost)}</span></button>
           ))}

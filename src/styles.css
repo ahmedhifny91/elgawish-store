@@ -441,3 +441,16 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .push-banner { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-inline-start: 4px solid var(--brand); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
 .push-ic { font-size: 1.4rem; }
 .auth-screen.boot { justify-content: center; gap: 28px; }
+
+/* أحبار الطابعة */
+.ink-section { margin-bottom: 8px; }
+.ink-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.ink-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.ink-card.off { opacity: .6; }
+.ink-top { display: flex; align-items: center; gap: 8px; }
+.ink-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); display: inline-block; flex-shrink: 0; }
+.ink-dot.sm { width: 12px; height: 12px; }
+.ink-qty { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.ink-qty.neg { color: #b3261e; }
+.ink-qty.low { color: #a15c00; }
+@media (max-width: 600px) { .ink-grid { grid-template-columns: repeat(2, 1fr); } }

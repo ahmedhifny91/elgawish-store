@@ -5,7 +5,7 @@ import { supabase } from './supabase'
 export const LIVE_TABLES = [
   'customers', 'materials', 'material_costs', 'stock_movements', 'purchase_invoices', 'purchase_costs',
   'products', 'product_materials', 'orders', 'order_items', 'payments', 'order_costs',
-  'expenses', 'tools', 'order_tools', 'store_settings', 'activity_log',
+  'expenses', 'tools', 'order_tools', 'inks', 'ink_movements', 'order_inks', 'store_settings', 'activity_log',
 ]
 const fire = t => window.dispatchEvent(new CustomEvent('db-change', { detail: t }))
 let channel = null
