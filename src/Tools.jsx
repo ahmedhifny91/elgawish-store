@@ -107,11 +107,12 @@ export default function Tools({ can }) {
   )
 }
 
-export function ExpenseFields({ e, setE }) {
+export function ExpenseFields({ e, setE, dateAlways, canExpense = true }) {
   return (
     <>
-      <label className="check"><input type="checkbox" checked={e.on} onChange={x => setE({ ...e, on: x.target.checked })} /> تسجيل السعر ضمن المصروفات (أدوات ومعدات)</label>
-      {e.on && (
+      {canExpense && <label className="check"><input type="checkbox" checked={e.on} onChange={x => setE({ ...e, on: x.target.checked })} /> تسجيل السعر ضمن المصروفات (أدوات ومعدات)</label>}
+      {dateAlways && !(canExpense && e.on) && <label>تاريخ الشراء<input type="date" value={e.date} max={todayStr()} onChange={x => setE({ ...e, date: x.target.value })} /></label>}
+      {canExpense && e.on && (
         <div className="two even">
           <label>تاريخ الشراء<input type="date" value={e.date} max={todayStr()} onChange={x => setE({ ...e, date: x.target.value })} /></label>
           <label>طريقة الدفع<select value={e.method} onChange={x => setE({ ...e, method: x.target.value })}>{METHODS.map(m => <option key={m}>{m}</option>)}</select></label>
@@ -134,7 +135,7 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
     life_uses: tool ? String(Number(tool.life_uses)) : '', auto_apply: tool?.auto_apply ?? true,
     active: tool?.active ?? true, notes: tool?.notes || '',
   })
-  const [exp, setExp] = useState({ on: isNew && canExpense, date: todayStr(), method: 'نقداً' })
+  const [exp, setExp] = useState({ on: isNew && canExpense, date: tool?.bought_at || todayStr(), method: 'نقداً' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -149,12 +150,13 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
     try {
       const payload = { name: f.name.trim(), category: f.category || null, price, life_uses: life, auto_apply: f.auto_apply, active: f.active, notes: f.notes.trim() || null }
       if (isNew) {
-        const { error } = await supabase.from('tools').insert({ ...payload, bought_at: exp.on ? exp.date : todayStr() })
+        const { error } = await supabase.from('tools').insert({ ...payload, bought_at: exp.date || todayStr() })
         if (error) throw error
         await addExpense(exp, price, f.name.trim())
       } else {
-        const { error } = await supabase.from('tools').update(payload).eq('id', tool.id)
+        const { error } = await supabase.from('tools').update({ ...payload, bought_at: exp.date || tool.bought_at }).eq('id', tool.id)
         if (error) throw error
+        await addExpense(exp, price, f.name.trim())
       }
       onSaved()
     } catch (err) { setError(dbError(err)) }
@@ -185,7 +187,7 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
         <div className="muted small">{f.auto_apply ? 'مثل الطابعة المستخدمة في كل طلب.' : 'مثل قالب معيّن: يُضاف يدوياً من شاشة الطلب عند استخدامه.'}</div>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشطة (ألغِ التحديد إذا تعطّلت الأداة أو توقف استخدامها)</label>}
         <label>ملاحظات<input value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
-        {isNew && canExpense && <ExpenseFields e={exp} setE={setExp} />}
+        <ExpenseFields e={exp} setE={setExp} dateAlways canExpense={canExpense} />
         {error && <div className="alert">{error}</div>}
         <div className="modal-actions">
           {!isNew && used === 0 && <button type="button" className="btn ghost danger-text" onClick={() => setConfirmDel(true)}>حذف</button>}
