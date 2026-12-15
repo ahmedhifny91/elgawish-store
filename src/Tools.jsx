@@ -4,7 +4,7 @@ import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, money, num, dbError } from './utils'
 import { METHODS, shortDate } from './orderUtils'
-import Inks, { InkPurchase } from './Inks.jsx'
+import Inks, { InkPanel } from './Inks.jsx'
 
 const CATS = ['طباعة', 'أحبار', 'قوالب', 'أجهزة ومعدات', 'أدوات يدوية', 'أخرى']
 const todayStr = () => new Date().toLocaleDateString('en-CA')
@@ -19,6 +19,7 @@ export default function Tools({ can }) {
   const [renewing, setRenewing] = useState(null)
   const [showOff, setShowOff] = useState(false)
   const [inkCost, setInkCost] = useState(0)
+  const [inkEdit, setInkEdit] = useState(null)
 
   const load = useCallback(async () => {
     const [t, u] = await Promise.all([
@@ -48,7 +49,7 @@ export default function Tools({ can }) {
         <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ أداة جديدة</button></div>
       </div>
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
-      <Inks canExpense={canExpense} onCost={setInkCost} />
+      <Inks onCost={setInkCost} onEdit={setInkEdit} />
 
       <div className="section-title" style={{ margin: '18px 0 8px' }}>🧰 الأدوات والأجهزة</div>
       {tools.some(t => !t.active) && (
@@ -100,6 +101,7 @@ export default function Tools({ can }) {
 
       {editing && <ToolForm tool={editing === 'new' ? null : editing} canExpense={canExpense} used={editing !== 'new' ? usage[editing.id] || 0 : 0}
         onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {inkEdit && <ToolForm tool={null} inkEdit={inkEdit} canExpense={canExpense} used={0} onClose={() => setInkEdit(null)} onSaved={() => setInkEdit(null)} />}
       {renewing && <RenewForm tool={renewing} canExpense={canExpense} onClose={() => setRenewing(null)} onSaved={() => { setRenewing(null); load() }} />}
     </div>
   )
@@ -125,10 +127,10 @@ async function addExpense(e, amount, name) {
   if (error) throw error
 }
 
-function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
+function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
   const isNew = !tool
   const [f, setF] = useState({
-    name: tool?.name || '', category: tool?.category || '', price: tool ? String(Number(tool.price)) : '',
+    name: tool?.name || '', category: inkEdit ? 'أحبار' : tool?.category || '', price: tool ? String(Number(tool.price)) : '',
     life_uses: tool ? String(Number(tool.life_uses)) : '', auto_apply: tool?.auto_apply ?? true,
     active: tool?.active ?? true, notes: tool?.notes || '',
   })
@@ -167,11 +169,11 @@ function ToolForm({ tool, canExpense, used, onClose, onSaved }) {
   }
 
   return (
-    <Modal title={isNew ? 'أداة / مستلزم جديد' : `تعديل ${tool.name}`} onClose={onClose}>
+    <Modal title={inkEdit ? 'الأحبار' : isNew ? 'أداة / مستلزم جديد' : `تعديل ${tool.name}`} onClose={onClose}>
       <div className="chips" style={{ marginBottom: 10 }}>
         {CATS.filter(c => isNew || c !== 'أحبار').map(c => <button type="button" key={c} className={'chip' + (f.category === c ? ' on' : '')} onClick={() => setF({ ...f, category: f.category === c ? '' : c })}>{c}</button>)}
       </div>
-      {isNew && f.category === 'أحبار' ? <InkPurchase canExpense={canExpense} onClose={onClose} onSaved={onSaved} /> : (
+      {isNew && f.category === 'أحبار' ? <InkPanel canExpense={canExpense} initial={inkEdit} onClose={onClose} onSaved={onSaved} /> : (
       <form className="form" onSubmit={save}>
         <label>الاسم *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: طابعة إبسون، قالب شمع على شكل قلب" autoFocus={isNew} /></label>
         <div className="two even">

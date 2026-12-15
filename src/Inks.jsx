@@ -11,11 +11,10 @@ const todayStr = () => new Date().toLocaleDateString('en-CA')
 export const INK_TYPES = ['فوتو', 'سبلميشن']
 const SWATCHES = ['#1f1f1f', '#00a3e0', '#d6246e', '#f2c500', '#7fd3f7', '#f49ac1', '#9e9e9e', '#ffffff']
 
-export default function Inks({ canExpense, onCost }) {
+export default function Inks({ onCost, onEdit }) {
   const [inks, setInks] = useState([])
   const [last, setLast] = useState({})
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState(null)
   const [finishing, setFinishing] = useState(null)
 
   const load = useCallback(async () => {
@@ -43,7 +42,7 @@ export default function Inks({ canExpense, onCost }) {
           <div className="muted small">تكلفة الحبر على كل طلب جديد: <b>{money(perOrder)}</b> · لتسجيل شراء أحبار: «+ أداة جديدة» ثم اختر «أحبار»</div>
         </div>
         <div className="actions">
-          <button className="btn ghost small" onClick={() => setEditing('new')}>+ لون</button>
+          <button className="btn ghost small" onClick={() => onEdit({ ink: null })}>+ لون</button>
         </div>
       </div>
       {error && <div className="alert" onClick={() => setError('')}>{error}</div>}
@@ -59,7 +58,7 @@ export default function Inks({ canExpense, onCost }) {
               <div className="ink-top">
                 <span className="ink-dot" style={{ background: x.color }} />
                 <b className="grow">{x.name}</b>
-                <button className="icon-btn sm" title="تعديل" onClick={() => setEditing(x)}>✏️</button>
+                <button className="icon-btn sm" title="تعديل" onClick={() => onEdit({ ink: x })}>✏️</button>
               </div>
               <div className={'ink-qty' + (q <= 0 ? ' neg' : q <= 1 ? ' low' : '')}>{num(q, 0)} <span className="small">عبوة</span></div>
               <div className="muted small">
@@ -76,26 +75,63 @@ export default function Inks({ canExpense, onCost }) {
         </div>
       ))}
 
-      {editing && <InkForm ink={editing === 'new' ? null : editing} next={inks.length + 1} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
       {finishing && <FinishConfirm ink={finishing} onClose={() => setFinishing(null)} onSaved={() => { setFinishing(null); load() }} />}
     </div>
   )
 }
 
-export function InkPurchase({ canExpense, onClose, onSaved }) {
+// لوحة الأحبار داخل نموذج «أداة جديدة»: تسجيل شراء أو تعديل لون (نفس الشاشة)
+export function InkPanel({ canExpense, initial, onClose, onSaved }) {
+  const [mode, setMode] = useState(initial ? 'edit' : 'buy')
   const [inks, setInks] = useState([])
-  const [type, setType] = useState(INK_TYPES[0])
+  const [type, setType] = useState(initial?.ink?.ink_type || INK_TYPES[0])
+  const [sel, setSel] = useState(initial ? (initial.ink ? initial.ink.id : 'new') : null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    supabase.from('inks').select('*').order('sort').order('id')
+      .then(({ data, error }) => error ? setError(dbError(error)) : setInks(data || []))
+  }, [])
+  const types = [...new Set([...INK_TYPES, ...inks.map(x => x.ink_type)])]
+  const ofType = inks.filter(x => x.ink_type === type)
+  const cur = sel && sel !== 'new' ? inks.find(x => x.id === sel) : null
+  const pickType = x => { setType(x); if (mode === 'edit') setSel(null) }
+
+  return (
+    <div className="form">
+      <div className="chips">
+        <button type="button" className={'chip' + (mode === 'buy' ? ' on' : '')} onClick={() => setMode('buy')}>🛒 تسجيل شراء</button>
+        <button type="button" className={'chip' + (mode === 'edit' ? ' on' : '')} onClick={() => setMode('edit')}>✏️ تعديل الرصيد أو السعر</button>
+      </div>
+      <div className="muted small">نوع الحبر</div>
+      <div className="chips">
+        {types.map(x => <button type="button" key={x} className={'chip' + (type === x ? ' on' : '')} onClick={() => pickType(x)}>حبر {x}</button>)}
+      </div>
+      {error && <div className="alert">{error}</div>}
+      {mode === 'buy'
+        ? <InkPurchase key={type} inks={inks.filter(x => x.active)} type={type} canExpense={canExpense} onClose={onClose} onSaved={onSaved} />
+        : <>
+          <div className="muted small">اختر اللون</div>
+          <div className="chips">
+            {ofType.map(x => (
+              <button type="button" key={x.id} className={'chip' + (sel === x.id ? ' on' : '')} onClick={() => setSel(x.id)}>
+                <span className="ink-dot sm" style={{ background: x.color }} /> {x.name} <span className="chip-unit">{num(x.quantity, 0)}</span>
+              </button>
+            ))}
+            <button type="button" className={'chip' + (sel === 'new' ? ' on' : '')} onClick={() => setSel('new')}>+ لون جديد</button>
+          </div>
+          {sel && (sel === 'new' || cur) && <InkEditor key={String(sel) + type} ink={cur} type={type} next={inks.length + 1} onClose={onClose} onSaved={onSaved} />}
+        </>}
+    </div>
+  )
+}
+
+function InkPurchase({ inks, type, canExpense, onClose, onSaved }) {
   const [target, setTarget] = useState('set')
   const [count, setCount] = useState('1')
   const [total, setTotal] = useState('')
   const [exp, setExp] = useState({ on: canExpense, date: todayStr(), method: 'نقداً' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    supabase.from('inks').select('id, name, color, ink_type, in_set, quantity').eq('active', true).order('sort').order('id')
-      .then(({ data, error }) => error ? setError(dbError(error)) : setInks(data || []))
-  }, [])
-  const types = [...new Set([...INK_TYPES, ...inks.map(x => x.ink_type)])]
   const ofType = inks.filter(x => x.ink_type === type)
   const setColors = ofType.filter(x => x.in_set)
   const n = parseNum(count), t = parseNum(total)
@@ -117,10 +153,6 @@ export function InkPurchase({ canExpense, onClose, onSaved }) {
 
   return (
     <form className="form" onSubmit={save}>
-      <div className="muted small">نوع الحبر</div>
-      <div className="chips">
-        {types.map(x => <button type="button" key={x} className={'chip' + (type === x ? ' on' : '')} onClick={() => { setType(x); setTarget('set') }}>حبر {x}</button>)}
-      </div>
       <div className="muted small">ما الذي اشتريته؟</div>
       <div className="chips">
         <button type="button" className={'chip' + (target === 'set' ? ' on' : '')} onClick={() => setTarget('set')}>مجموعة كاملة ({setColors.length} ألوان)</button>
@@ -150,10 +182,10 @@ export function InkPurchase({ canExpense, onClose, onSaved }) {
   )
 }
 
-function InkForm({ ink, next, onClose, onSaved }) {
+function InkEditor({ ink, type, next, onClose, onSaved }) {
   const isNew = !ink
   const [f, setF] = useState({
-    name: ink?.name || '', color: ink?.color || '#9e9e9e', ink_type: ink?.ink_type || INK_TYPES[0],
+    name: ink?.name || '', color: ink?.color || '#9e9e9e', ink_type: ink?.ink_type || type,
     orders_per_bottle: ink ? String(Number(ink.orders_per_bottle)) : '50',
     quantity: ink ? String(Number(ink.quantity)) : '0',
     avg_cost: ink && Number(ink.avg_cost) > 0 ? String(Number(Number(ink.avg_cost).toFixed(2))) : '',
@@ -187,11 +219,8 @@ function InkForm({ ink, next, onClose, onSaved }) {
   }
 
   return (
-    <Modal title={isNew ? 'لون حبر جديد' : `تعديل حبر ${ink.ink_type} ${ink.name}`} onClose={onClose}>
+    <>
       <form className="form" onSubmit={save}>
-        <div className="chips">
-          {INK_TYPES.map(x => <button type="button" key={x} className={'chip' + (f.ink_type === x ? ' on' : '')} onClick={() => setF({ ...f, ink_type: x })}>حبر {x}</button>)}
-        </div>
         <label>اسم اللون *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: أزرق فاتح" autoFocus={isNew} /></label>
         <div className="chips">
           {SWATCHES.map(c => (
@@ -206,7 +235,7 @@ function InkForm({ ink, next, onClose, onSaved }) {
         </div>
         <label>سعر العبوة الواحدة (ج.م)<input value={f.avg_cost} onChange={e => setF({ ...f, avg_cost: e.target.value })} inputMode="decimal" placeholder="مثال: 50" /></label>
         {parseNum(f.avg_cost) > 0 && parseNum(f.orders_per_bottle) > 0 && <div className="hint-box">نصيب كل طلب من هذا اللون: <b>{money(parseNum(f.avg_cost) / parseNum(f.orders_per_bottle))}</b></div>}
-        <div className="muted small">يُستخدم عدد الطلبات لحساب نصيب كل طلب من سعر العبوة. لإضافة عبوات مشتراة استخدم «+ أداة جديدة» ثم «أحبار» حتى يُحتسب سعرها.</div>
+        <div className="muted small">يُستخدم عدد الطلبات لحساب نصيب كل طلب من سعر العبوة. لإضافة عبوات مشتراة استخدم «تسجيل شراء» حتى يُحتسب سعرها ويُسجَّل في المصروفات.</div>
         <label className="check"><input type="checkbox" checked={f.in_set} onChange={e => setF({ ...f, in_set: e.target.checked })} /> ضمن المجموعة (يُضاف عند شراء مجموعة كاملة)</label>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشط (ألغِ التحديد إذا توقف استخدام هذا اللون)</label>}
         {error && <div className="alert">{error}</div>}
@@ -225,7 +254,7 @@ function InkForm({ ink, next, onClose, onSaved }) {
           </div>
         </Modal>
       )}
-    </Modal>
+    </>
   )
 }
 
