@@ -45,6 +45,12 @@ export function parseCustomerLines(text) {
     })
 }
 
+// تاريخ اليوم المحلي YYYY-MM-DD (toISOString يحوّل إلى UTC فيرجع يوماً للخلف بتوقيت مصر)
+export function localDate(d = new Date()) {
+  const x = new Date(d), p = n => String(n).padStart(2, '0')
+  return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`
+}
+
 // يقرا رقم مكتوب بالعربي أو الإنجليزي (١٢٫٥ أو 12.5 أو 12,5)
 export function parseNum(v) {
   if (v === null || v === undefined || v === '') return NaN

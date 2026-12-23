@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { PurchaseInputs, UnitFields, computePurchase, packLabel } from './Materials.jsx'
-import { parseNum, money, num, formatDate, dbError } from './utils'
+import { localDate, parseNum, money, num, formatDate, dbError } from './utils'
 
 const emptyLine = () => ({
   key: Math.random().toString(36).slice(2),
@@ -31,7 +31,7 @@ export default function Purchases({ can }) {
   useLive(['purchase_invoices'], load)
 
   const monthTotal = invoices
-    .filter(i => i.invoice_date?.slice(0, 7) === new Date().toISOString().slice(0, 7))
+    .filter(i => i.invoice_date?.slice(0, 7) === localDate().slice(0, 7))
     .reduce((s, i) => s + Number(i.total), 0)
 
   return (
@@ -71,7 +71,7 @@ export default function Purchases({ can }) {
 
 function InvoiceForm({ onClose, onDone }) {
   const [materials, setMaterials] = useState([])
-  const [head, setHead] = useState({ supplier: '', invoice_no: '', date: new Date().toISOString().slice(0, 10), note: '' })
+  const [head, setHead] = useState({ supplier: '', invoice_no: '', date: localDate(), note: '' })
   const [lines, setLines] = useState([emptyLine()])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

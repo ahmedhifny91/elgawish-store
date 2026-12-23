@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './live'
 import { Modal } from './Modal.jsx'
-import { parseNum, money, num, dbError } from './utils'
+import { localDate, parseNum, money, num, dbError } from './utils'
 import { METHODS, PAY_KIND, shortDate } from './orderUtils'
 import { orderCost } from './Orders.jsx'
 
@@ -21,7 +21,7 @@ export const EXPENSE_CATS = [
 const CAT_ICON = Object.fromEntries(EXPENSE_CATS.map(c => [c.id, c.icon]))
 const PURCHASE_CAT = 'مشتريات خامات'
 
-const iso = d => d.toISOString().slice(0, 10)
+const iso = localDate
 const ym = d => d.slice(0, 7)
 const monthName = k => new Date(k + '-01T00:00:00').toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })
 
@@ -36,8 +36,6 @@ function periodRange(p, custom) {
     default: return [custom.from, custom.to]
   }
 }
-// التاريخ المحلي (مصر) من timestamp
-const localDate = ts => new Date(ts).toLocaleDateString('en-CA')
 
 export default function Accounts({ can }) {
   const canEdit = can('expenses.edit')
@@ -55,10 +53,9 @@ export default function Accounts({ can }) {
     const now = new Date()
     const sixAgo = iso(new Date(now.getFullYear(), now.getMonth() - 5, 1))
     const start = from < sixAgo ? from : sixAgo
-    const endTs = new Date(to + 'T23:59:59').toISOString()
     const startTs = new Date(start + 'T00:00:00').toISOString()
     const [pay, inv, exp, ord] = await Promise.all([
-      supabase.from('payments').select('id, order_id, kind, amount, method, paid_at').gte('paid_at', startTs).lte('paid_at', endTs),
+      supabase.from('payments').select('id, order_id, kind, amount, method, paid_at').gte('paid_at', startTs),
       supabase.from('purchase_invoices').select('id, supplier, invoice_no, invoice_date, total').gte('invoice_date', start),
       supabase.from('expenses').select('*').gte('expense_date', start).order('expense_date', { ascending: false }),
       supabase.from('orders').select('id, customer_id, status, order_date, total, paid, delivery_fee, materials_used').neq('status', 'cancelled'),
@@ -164,8 +161,8 @@ export default function Accounts({ can }) {
         </div>
         {period === 'custom' && (
           <div className="inline">
-            <input type="date" value={custom.from} onChange={e => setCustom({ ...custom, from: e.target.value })} />
-            <input type="date" value={custom.to} onChange={e => setCustom({ ...custom, to: e.target.value })} />
+            <input type="date" value={custom.from} onChange={e => e.target.value && setCustom({ ...custom, from: e.target.value })} />
+            <input type="date" value={custom.to} onChange={e => e.target.value && setCustom({ ...custom, to: e.target.value })} />
           </div>
         )}
       </div>

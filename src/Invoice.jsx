@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from './supabase'
-import { money, num, dbError } from './utils'
+import { localDate, money, num, dbError } from './utils'
 import { elementToPdf, downloadFile } from './pdf'
 import { STATUS, PAY_KIND, remaining } from './orderUtils'
 
@@ -87,7 +87,7 @@ export default function Invoice({ order: o, items, payments, customer, settings,
             {payments.length > 0 && <>
               <div className="inv-label">الدفعات</div>
               {payments.map(p => (
-                <div key={p.id} className="inv-pay">{PAY_KIND[p.kind]} · {p.method} · {fmtDate(p.paid_at.slice(0, 10))}: <b>{p.kind === 'refund' ? '-' : ''}{money(p.amount)}</b></div>
+                <div key={p.id} className="inv-pay">{PAY_KIND[p.kind]} · {p.method} · {fmtDate(localDate(p.paid_at))}: <b>{p.kind === 'refund' ? '-' : ''}{money(p.amount)}</b></div>
               ))}
             </>}
             {o.notes && <><div className="inv-label" style={{ marginTop: 8 }}>ملاحظات</div><div className="inv-note">{o.notes}</div></>}

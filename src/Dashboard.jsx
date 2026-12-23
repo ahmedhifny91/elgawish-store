@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useLive } from './live'
 import { pushState, enablePush } from './push'
-import { money, num } from './utils'
+import { localDate, money, num } from './utils'
 import { STATUS, remaining, isOverdue, shortDate } from './orderUtils'
 
 const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString() }
@@ -35,13 +35,13 @@ export default function Dashboard({ me, can, go }) {
               out.custNames = Object.fromEntries((data || []).map(c => [c.id, c.name]))
             }
           }))
-        jobs.push(supabase.from('orders').select('id', { count: 'exact', head: true }).gte('order_date', monthStart().slice(0, 10)).neq('status', 'cancelled').then(r => { out.monthOrders = r.count ?? 0 }))
+        jobs.push(supabase.from('orders').select('id', { count: 'exact', head: true }).gte('order_date', localDate(monthStart())).neq('status', 'cancelled').then(r => { out.monthOrders = r.count ?? 0 }))
         jobs.push(supabase.from('payments').select('amount, kind').gte('paid_at', monthStart()).then(r => {
           out.monthIn = (r.data || []).reduce((s, p) => s + (p.kind === 'refund' ? -1 : 1) * Number(p.amount), 0)
         }))
       }
       if (can('accounts.view')) {
-        const ms = monthStart().slice(0, 10)
+        const ms = localDate(monthStart())
         jobs.push(supabase.from('expenses').select('amount').gte('expense_date', ms).then(r => { out.monthExpenses = (r.data || []).reduce((s, e) => s + Number(e.amount), 0) }))
         jobs.push(supabase.from('purchase_invoices').select('total').gte('invoice_date', ms).then(r => { out.monthPurch = (r.data || []).reduce((s, e) => s + Number(e.total), 0) }))
       }
@@ -67,15 +67,15 @@ export default function Dashboard({ me, can, go }) {
   const low = mats.filter(m => Number(m.min_quantity) > 0 && Number(m.quantity) <= Number(m.min_quantity))
     .sort((a, b) => Number(a.quantity) / Number(a.min_quantity) - Number(b.quantity) / Number(b.min_quantity))
   const stockValue = mats.reduce((s, m) => s + Number(m.quantity) * (d.costs?.[m.id] || 0), 0)
-  const thisMonth = new Date().toISOString().slice(0, 7)
+  const thisMonth = localDate().slice(0, 7)
   const monthPurchases = (d.invoices || []).filter(i => i.invoice_date?.slice(0, 7) === thisMonth)
   const monthPurchasesTotal = monthPurchases.reduce((s, i) => s + Number(i.total), 0)
 
   const orders = d.orders || []
   const overdue = orders.filter(isOverdue)
   const toCollect = orders.reduce((s, o) => s + remaining(o), 0)
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const soon = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10)
+  const todayStr = localDate()
+  const soon = localDate(Date.now() + 3 * 864e5)
   const followUp = orders.filter(o => isOverdue(o) || o.status === 'ready' || (o.due_date && o.due_date <= soon))
 
   const tiles = [

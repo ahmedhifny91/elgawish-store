@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import Invoice from './Invoice.jsx'
-import { parseNum, num, money, normalizePhone, dbError } from './utils'
+import { localDate, parseNum, num, money, normalizePhone, dbError } from './utils'
 import { STATUSES, STATUS, FLOW, METHODS, PAY_KIND, remaining, isOverdue, shortDate } from './orderUtils'
 
 const todayStr = () => new Date().toLocaleDateString('en-CA')
@@ -525,7 +525,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             {payments.length === 0 && <div className="muted small">لا توجد دفعات بعد</div>}
             {payments.map(p => (
               <div key={p.id} className="pay-line">
-                <div className="grow"><b>{PAY_KIND[p.kind]}</b> <span className="muted small">· {p.method} · {shortDate(p.paid_at.slice(0, 10))}</span></div>
+                <div className="grow"><b>{PAY_KIND[p.kind]}</b> <span className="muted small">· {p.method} · {shortDate(localDate(p.paid_at))}</span></div>
                 <b className={p.kind === 'refund' ? 'neg' : ''}>{p.kind === 'refund' ? '-' : ''}{money(p.amount)}</b>
                 {can('payments.record') && <button className="icon-btn sm" title="حذف" onClick={() => setConfirm({ type: 'payment', id: p.id })}>✕</button>}
               </div>

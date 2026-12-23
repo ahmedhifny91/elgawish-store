@@ -1,4 +1,4 @@
-import { money, num } from './utils'
+import { localDate, money, num } from './utils'
 
 export const STATUSES = [
   { id: 'booked', label: 'قيد الحجز', icon: '📝' },
@@ -18,7 +18,7 @@ export const remaining = o => Math.max(Number(o.total) - Number(o.paid), 0)
 
 export function isOverdue(o) {
   if (!o.due_date || ['delivered', 'cancelled'].includes(o.status)) return false
-  return o.due_date < new Date().toISOString().slice(0, 10)
+  return o.due_date < localDate()
 }
 
 export function shortDate(d) {
