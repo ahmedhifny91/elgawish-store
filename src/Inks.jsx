@@ -39,7 +39,7 @@ export default function Inks({ onCost, onEdit }) {
       <div className="tools-head" style={{ marginBottom: 8 }}>
         <div>
           <div className="section-title">🖨️ أحبار الطابعة</div>
-          <div className="muted small">تكلفة الحبر على كل طلب جديد: <b>{money(perOrder)}</b> · لتسجيل شراء أحبار: «+ أداة جديدة» ثم اختر «أحبار»</div>
+          <div className="muted small">تكلفة استخدام كل الأحبار مرة واحدة: <b>{money(perOrder)}</b> · لتسجيل شراء أحبار: «+ أداة جديدة» ثم اختر «أحبار»</div>
         </div>
         <div className="actions">
           <button className="btn ghost small" onClick={() => onEdit({ ink: null })}>+ لون</button>

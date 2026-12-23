@@ -116,6 +116,9 @@ export default function Orders({ can, openNew = false }) {
   )
 }
 
+// بصمة الأصناف والكميات لمعرفة هل تغيّرت
+const itemsKey = its => its.map(i => `${i.product_id}:${parseNum(i.quantity)}`).sort().join('|')
+
 /* ============================== أوردر جديد / تعديل ============================== */
 
 function OrderForm({ order, can, onClose, onSaved }) {
@@ -124,6 +127,8 @@ function OrderForm({ order, can, onClose, onSaved }) {
   const [customers, setCustomers] = useState([])
   const [products, setProducts] = useState([])
   const [prices, setPrices] = useState({})
+  const [unitCosts, setUnitCosts] = useState({}) // تكلفة القطعة الكاملة (لمن يملك صلاحية التكلفة)
+  const [origItems, setOrigItems] = useState('')
   const [custQ, setCustQ] = useState('')
   const [customerId, setCustomerId] = useState(order?.customer_id || null)
   const [newCust, setNewCust] = useState(null) // {name, phone}
@@ -149,12 +154,17 @@ function OrderForm({ order, can, onClose, onSaved }) {
       ])
       setCustomers(c.data || []); setProducts(p.data || [])
       setPrices(Object.fromEntries((pr.data || []).map(x => [x.product_id, Number(x.price)])))
+      if (can('materials.cost')) {
+        const { data } = await supabase.rpc('product_costs')
+        setUnitCosts(Object.fromEntries((data || []).map(x => [x.product_id, Number(x.total_cost)])))
+      }
       if (order) {
         const { data } = await supabase.from('order_items').select('*').eq('order_id', order.id).order('id')
+        setOrigItems(itemsKey(data || []))
         setItems((data || []).map(i => ({ key: i.id, product_id: i.product_id, description: i.description, quantity: String(Number(i.quantity)), unit_price: String(Number(i.unit_price)), notes: i.notes || '' })))
       }
     })()
-  }, [order])
+  }, [order]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const customer = customers.find(c => c.id === customerId)
   const custMatches = custQ.trim()
@@ -174,6 +184,8 @@ function OrderForm({ order, can, onClose, onSaved }) {
   const subtotal = items.reduce((s, i) => s + (parseNum(i.quantity) || 0) * (parseNum(i.unit_price) || 0), 0)
   const fee = f.delivery_method === 'delivery' ? (parseNum(f.delivery_fee) || 0) : 0
   const total = Math.max(subtotal + fee - (parseNum(f.discount) || 0), 0)
+  const itemsCost = items.reduce((s, i) => s + (parseNum(i.quantity) || 0) * (unitCosts[i.product_id] || 0), 0)
+  const hasCustom = items.some(i => !i.product_id)
   const depAmount = parseNum(dep.amount) || 0
 
   async function save(e) {
@@ -211,9 +223,12 @@ function OrderForm({ order, can, onClose, onSaved }) {
         })))
         if (error) throw error
       }
+      // أدوات وأحبار المنتجات بكمياتها (وتُعاد عند تغيير الأصناف)
+      if (isNew || (!itemsLocked && itemsKey(items) !== origItems)) {
+        const { error } = await supabase.rpc('apply_auto_tools', { p_order: id })
+        if (error) throw error
+      }
       if (isNew) {
-        // الأدوات اللي بتتحسب على كل أوردر (طابعة، أحبار…)
-        await supabase.rpc('apply_auto_tools', { p_order: id })
         // أوردر قديم اتشغل خلاص: نحسب تكلفة خاماته، ونخصمها من المخزن بس لو اخترت كده
         if (isOld && old.status !== 'booked' && items.some(i => i.product_id)) {
           const r = await supabase.rpc('consume_order_materials', { p_order: id, p_deduct: old.deduct })
@@ -359,6 +374,12 @@ function OrderForm({ order, can, onClose, onSaved }) {
           {parseNum(f.discount) > 0 && <div><span>الخصم</span><span>-{money(parseNum(f.discount))}</span></div>}
           <div className="grand"><span>الإجمالي</span><span>{money(total)}</span></div>
           {isNew && depAmount > 0 && <div><span>المتبقي بعد العربون</span><span>{money(Math.max(total - depAmount, 0))}</span></div>}
+          {itemsCost > 0 && (
+            <div className="muted small profit-line">
+              <span>التكلفة الكاملة {money(itemsCost)}{hasCustom && ' (دون الطلب الخاص)'} · الربح المتوقع</span>
+              <span>{money(total - fee - itemsCost)}</span>
+            </div>
+          )}
         </div>
 
         {error && <div className="alert pre">{error}</div>}
@@ -393,7 +414,13 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
     setItems(i.data || []); setPayments(p.data || []); setSettings(s.data)
     if (can('materials.cost')) {
       const { data } = await supabase.from('order_costs').select('*').eq('order_id', o.id).maybeSingle()
-      setCost(data)
+      // قبل صرف الخامات: نقدّر تكلفة الخامات والمصنعية من بيانات المنتجات
+      if (!o.materials_used && (i.data || []).some(x => x.product_id)) {
+        const { data: pc } = await supabase.rpc('product_costs')
+        const by = Object.fromEntries((pc || []).map(x => [x.product_id, x]))
+        const est = k => (i.data || []).reduce((s, x) => s + Number(x.quantity) * Number(by[x.product_id]?.[k] || 0), 0)
+        setCost({ materials_cost: est('material_cost'), extra_cost: est('extra_cost'), tools_cost: data?.tools_cost || 0, estimated: true })
+      } else setCost(data)
     }
   }, [o.id, o.paid, o.materials_used]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load() }, [load])
@@ -488,7 +515,7 @@ function OrderView({ order: o, customer, can, onClose, onChanged, onEdit }) {
             <div className={rem > 0 ? 'neg bold' : 'pos bold'}><span>المتبقي</span><span>{rem > 0 ? money(rem) : '✓ مسدَّد بالكامل'}</span></div>
             {cost && (
               <div className="muted small profit-line">
-                <span>التكلفة {money(orderCost(cost))} · الربح</span>
+                <span>{cost.estimated ? 'التكلفة المتوقعة' : 'التكلفة'} {money(orderCost(cost))} · الربح</span>
                 <span>{money(Number(o.total) - Number(o.delivery_fee) - orderCost(cost))}</span>
               </div>
             )}
@@ -673,8 +700,8 @@ function OrderTools({ orderId, onChanged }) {
         <div key={r.tool_id} className="pay-line">
           <div className="grow">{byId[r.tool_id]?.name || 'أداة'}</div>
           {open
-            ? <input className="qty" defaultValue={num(r.uses)} inputMode="decimal" title="عدد مرات الاستخدام" onBlur={e => e.target.value !== num(r.uses) && setUses(r.tool_id, e.target.value)} />
-            : Number(r.uses) !== 1 && <span className="muted small">× {num(r.uses)}</span>}
+            ? <input className="qty" defaultValue={num(r.uses, 4)} inputMode="decimal" title="عدد مرات الاستخدام" onBlur={e => e.target.value !== num(r.uses, 4) && setUses(r.tool_id, e.target.value)} />
+            : Number(r.uses) !== 1 && <span className="muted small">× {num(r.uses, 4)}</span>}
           <b>{money(r.cost)}</b>
           {open && <button className="icon-btn sm" title="إزالة" onClick={() => remove(r.tool_id)}>✕</button>}
         </div>

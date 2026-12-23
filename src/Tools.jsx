@@ -44,7 +44,7 @@ export default function Tools({ can }) {
       <div className="page-head">
         <div>
           <h1>الأدوات والمستهلكات</h1>
-          <div className="muted">توزيع تكلفة الطابعة والأحبار والقوالب على الطلبات · التحميل التلقائي على كل طلب {money(autoSum)}</div>
+          <div className="muted">تُضاف الأدوات والأحبار إلى كل منتج من صفحة المنتجات · التحميل التلقائي على الطلب الخاص {money(autoSum)}</div>
         </div>
         <div className="actions"><button className="btn primary" onClick={() => setEditing('new')}>+ أداة جديدة</button></div>
       </div>
@@ -75,7 +75,7 @@ export default function Tools({ can }) {
                     <div className="bold">{t.name}</div>
                     <div className="muted small">{t.category || 'بدون تصنيف'}{t.bought_at && ` · تاريخ الشراء ${shortDate(t.bought_at)}`}</div>
                   </div>
-                  {t.auto_apply && t.active && <span className="badge soft" title="تُحتسب تلقائياً على كل طلب جديد">تلقائي</span>}
+                  {t.auto_apply && t.active && <span className="badge soft" title="تُحتسب تلقائياً على الطلبات الخاصة">تلقائي</span>}
                   {!t.active && <span className="badge soft">موقوفة</span>}
                 </div>
                 <div className="tool-nums">
@@ -132,7 +132,7 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
   const isNew = !tool
   const [f, setF] = useState({
     name: tool?.name || '', category: inkEdit ? 'أحبار' : tool?.category || '', price: tool ? String(Number(tool.price)) : '',
-    life_uses: tool ? String(Number(tool.life_uses)) : '', auto_apply: tool?.auto_apply ?? true,
+    life_uses: tool ? String(Number(tool.life_uses)) : '', auto_apply: tool?.auto_apply ?? false,
     active: tool?.active ?? true, notes: tool?.notes || '',
   })
   const [exp, setExp] = useState({ on: isNew && canExpense, date: tool?.bought_at || todayStr(), method: 'نقداً' })
@@ -183,8 +183,8 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
           <label>العمر التقديري (عدد الطلبات) *<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" placeholder="مثال: 300" /></label>
         </div>
         {per != null && <div className="hint-box">نصيب كل طلب: <b>{money(per)}</b>{!isNew && Number(tool.price) !== price && ' (يُطبَّق السعر الجديد على الطلبات القادمة فقط)'}</div>}
-        <label className="check"><input type="checkbox" checked={f.auto_apply} onChange={e => setF({ ...f, auto_apply: e.target.checked })} /> تُحتسب تلقائياً على كل طلب جديد</label>
-        <div className="muted small">{f.auto_apply ? 'مثل الطابعة المستخدمة في كل طلب.' : 'مثل قالب معيّن: يُضاف يدوياً من شاشة الطلب عند استخدامه.'}</div>
+        <label className="check"><input type="checkbox" checked={f.auto_apply} onChange={e => setF({ ...f, auto_apply: e.target.checked })} /> تُحتسب تلقائياً على الطلبات الخاصة</label>
+        <div className="muted small">الطلب الخاص هو طلب بلا منتج مسجّل. أما المنتجات فتُحدَّد أدواتها من صفحة المنتجات، وتُحتسب على الطلب حسب الكمية.</div>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشطة (ألغِ التحديد إذا تعطّلت الأداة أو توقف استخدامها)</label>}
         <label>ملاحظات<input value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></label>
         <ExpenseFields e={exp} setE={setExp} dateAlways canExpense={canExpense} />

@@ -4,7 +4,7 @@ import Login from './Login.jsx'
 import Layout from './Layout.jsx'
 import InvoiceOpener from './InvoiceOpener.jsx'
 import { Welcome, LockScreen, BioOffer } from './Lock.jsx'
-import { isExpired, bioSupported, bioEnabled, bioAsked } from './security'
+import { isExpired, touchActive, bioSupported, bioEnabled, bioAsked } from './security'
 
 const invoiceCode = new URLSearchParams(window.location.search).get('i')
 

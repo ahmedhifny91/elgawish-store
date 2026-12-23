@@ -4,6 +4,12 @@ import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, num, money, roundPrice, dbError } from './utils'
 
+// يعرض 0.05 على شكل 1/20 كما أُدخلت
+function showUses(v) {
+  const n = Number(v), d = Math.round(1 / n)
+  return n < 1 && Math.abs(1 / d - n) < 0.000001 ? `1/${d}` : String(n)
+}
+
 export default function Products({ can }) {
   const canEdit = can('materials.edit')
   const canCost = can('materials.cost')
@@ -11,6 +17,10 @@ export default function Products({ can }) {
   const [recipes, setRecipes] = useState([])
   const [materials, setMaterials] = useState([])
   const [costs, setCosts] = useState({})
+  const [tools, setTools] = useState([])
+  const [inkRates, setInkRates] = useState({}) // نوع الحبر ← تكلفة الاستخدام الواحد
+  const [prodTools, setProdTools] = useState([])
+  const [prodInks, setProdInks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
@@ -25,17 +35,34 @@ export default function Products({ can }) {
     if (p.error) setError(dbError(p.error))
     setProducts(p.data || []); setRecipes(r.data || []); setMaterials(m.data || [])
     if (canCost) {
-      const { data } = await supabase.from('material_costs').select('material_id, avg_cost')
-      setCosts(Object.fromEntries((data || []).map(c => [c.material_id, Number(c.avg_cost)])))
+      const [c, t, i, pt, pi] = await Promise.all([
+        supabase.from('material_costs').select('material_id, avg_cost'),
+        supabase.from('tools').select('id, name, category, per_use_cost, active').order('name'),
+        supabase.from('inks').select('ink_type, per_order_cost').eq('active', true),
+        supabase.from('product_tools').select('*'),
+        supabase.from('product_inks').select('*'),
+      ])
+      const failed = [c, t, i, pt, pi].find(x => x.error)
+      if (failed) setError(dbError(failed.error))
+      setCosts(Object.fromEntries((c.data || []).map(x => [x.material_id, Number(x.avg_cost)])))
+      setTools(t.data || []); setProdTools(pt.data || []); setProdInks(pi.data || [])
+      const rates = {}
+      ;(i.data || []).forEach(x => { rates[x.ink_type] = (rates[x.ink_type] || 0) + Number(x.per_order_cost) })
+      setInkRates(rates)
     }
     setLoading(false)
   }, [canCost])
   useEffect(() => { load() }, [load])
-  useLive(['products', 'product_materials', 'materials', 'material_costs'], load)
+  useLive(['products', 'product_materials', 'materials', 'material_costs', 'product_tools', 'product_inks', 'tools', 'inks'], load)
 
   const matById = useMemo(() => Object.fromEntries(materials.map(m => [m.id, m])), [materials])
+  const toolById = useMemo(() => Object.fromEntries(tools.map(t => [t.id, t])), [tools])
   const recipeOf = id => recipes.filter(r => r.product_id === id)
   const materialCost = id => recipeOf(id).reduce((s, r) => s + Number(r.quantity) * (costs[r.material_id] || 0), 0)
+  const toolsOf = id => prodTools.filter(r => r.product_id === id)
+  const inksOf = id => prodInks.filter(r => r.product_id === id)
+  const toolsCost = id => toolsOf(id).reduce((s, r) => s + Number(r.uses) * Number(toolById[r.tool_id]?.per_use_cost || 0), 0)
+    + inksOf(id).reduce((s, r) => s + Number(r.uses) * (inkRates[r.ink_type] || 0), 0)
   // كام قطعة أقدر أعمل من المخزن الحالي
   const canMake = id => {
     const rs = recipeOf(id)
@@ -63,7 +90,8 @@ export default function Products({ can }) {
         <div className="grid-cards">
           {filtered.map(p => {
             const mc = materialCost(p.id)
-            const total = mc + Number(p.extra_cost)
+            const tc = toolsCost(p.id)
+            const total = mc + tc + Number(p.extra_cost)
             const suggested = roundPrice(total * (1 + Number(p.margin_percent) / 100))
             const price = p.sell_price != null ? Number(p.sell_price) : suggested
             const profit = price - total
@@ -78,13 +106,15 @@ export default function Products({ can }) {
                 {canCost && (
                   <div className="small cost-lines">
                     <div><span>الخامات</span><span>{money(mc)}</span></div>
-                    {Number(p.extra_cost) > 0 && <div><span>المصنعية والتغليف</span><span>{money(p.extra_cost)}</span></div>}
+                    {tc > 0 && <div><span>الأدوات والأحبار</span><span>{money(tc)}</span></div>}
+                    {Number(p.extra_cost) > 0 && <div><span>المصنعية ومبالغ أخرى</span><span>{money(p.extra_cost)}</span></div>}
                     <div className="bold"><span>التكلفة</span><span>{money(total)}</span></div>
                     <div className={profit >= 0 ? 'pos' : 'neg'}><span>الربح</span><span>{money(profit)} {total > 0 && `(${num(profit / total * 100, 0)}%)`}</span></div>
                   </div>
                 )}
                 <div className="muted small">
                   {recipeOf(p.id).length} خامة
+                  {toolsOf(p.id).length + inksOf(p.id).length > 0 && ` · ${toolsOf(p.id).length + inksOf(p.id).length} أداة/حبر`}
                   {make !== null && <> · <span className={make > 0 ? '' : 'warn-inline'}>المخزون يكفي لـ {make} قطعة</span></>}
                 </div>
                 <div className="row-actions">
@@ -99,13 +129,47 @@ export default function Products({ can }) {
       )}
 
       {modal?.type === 'edit' && <ProductForm product={modal.product} readOnly={modal.readOnly}
-        recipe={modal.product ? recipeOf(modal.product.id) : []} materials={materials} costs={costs} canCost={canCost} onClose={close} />}
+        recipe={modal.product ? recipeOf(modal.product.id) : []} materials={materials} costs={costs} canCost={canCost}
+        tools={tools} inkRates={inkRates} usedTools={modal.product ? toolsOf(modal.product.id) : []} usedInks={modal.product ? inksOf(modal.product.id) : []} onClose={close} />}
       {modal?.type === 'produce' && <Produce product={modal.product} recipe={recipeOf(modal.product.id)} matById={matById} onClose={close} />}
     </div>
   )
 }
 
-function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onClose }) {
+// قائمة اختيار بتصنيفات وبحث (للخامات وللأدوات)
+function Picker({ items, used, onToggle, placeholder, empty }) {
+  const [tab, setTab] = useState('')
+  const [q, setQ] = useState('')
+  const catOf = x => x.category || 'بدون تصنيف'
+  const cats = [...new Set(items.map(catOf))].sort()
+  const cur = cats.includes(tab) ? tab : (cats[0] || '')
+  const shown = q.trim() ? items.filter(x => x.name.includes(q.trim())) : items.filter(x => catOf(x) === cur)
+  return (
+    <div className="picker">
+      <input className="picker-search" value={q} onChange={e => setQ(e.target.value)} placeholder={placeholder} />
+      {!q.trim() && (
+        <div className="tabs">
+          {cats.map(c => (
+            <button type="button" key={c} className={'tab' + (c === cur ? ' on' : '')} onClick={() => setTab(c)}>
+              {c} <span className="tab-count">{items.filter(x => catOf(x) === c).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="chips">
+        {shown.length === 0 && <span className="muted small">{empty}</span>}
+        {shown.map(x => (
+          <button type="button" key={x.id} className={'chip' + (used.has(x.id) ? ' on' : '')} onClick={() => onToggle(x)}>
+            {used.has(x.id) ? '✓ ' : '+ '}{x.name}
+            <span className="chip-unit">{x.hint}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRates, usedTools, usedInks, readOnly, onClose }) {
   const isNew = !product
   const [f, setF] = useState({
     name: product?.name || '', category: product?.category || '', description: product?.description || '',
@@ -113,8 +177,11 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
     sell_price: product?.sell_price ?? '', active: product?.active ?? true,
   })
   const [lines, setLines] = useState(recipe.map(r => ({ material_id: r.material_id, qty: String(Number(r.quantity)) })))
-  const [tab, setTab] = useState('')
-  const [pickQ, setPickQ] = useState('')
+  // الأدوات والأحبار في قائمة واحدة: المفتاح رقم الأداة أو "ink:النوع"
+  const [toolLines, setToolLines] = useState([
+    ...usedInks.map(r => ({ id: 'ink:' + r.ink_type, uses: showUses(r.uses) })),
+    ...usedTools.map(r => ({ id: r.tool_id, uses: showUses(r.uses) })),
+  ])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
@@ -122,20 +189,29 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
   const used = new Set(lines.map(l => l.material_id))
 
   const mc = lines.reduce((s, l) => s + (parseNum(l.qty) || 0) * (costs[l.material_id] || 0), 0)
-  const total = mc + (parseNum(f.extra_cost) || 0)
+  const toolItems = [
+    ...Object.entries(inkRates).filter(([type, rate]) => rate > 0 || toolLines.some(l => l.id === 'ink:' + type))
+      .map(([type, rate]) => ({ id: 'ink:' + type, ink_type: type, name: `أحبار ${type}`, category: 'أحبار', cost: rate, active: true })),
+    ...tools.map(t => ({ ...t, cost: Number(t.per_use_cost) })),
+  ].map(t => ({ ...t, hint: money(t.cost) }))
+  const toolById = Object.fromEntries(toolItems.map(t => [t.id, t]))
+  const usedToolIds = new Set(toolLines.map(l => l.id))
+  const toolLineCost = l => (parseNum(l.uses) || 0) * (toolById[l.id]?.cost || 0)
+  const tc = toolLines.reduce((s, l) => s + toolLineCost(l), 0)
+  const extra = parseNum(f.extra_cost) || 0
+  const total = mc + tc + extra
   const suggested = roundPrice(total * (1 + (parseNum(f.margin_percent) || 0) / 100))
   const price = parseNum(f.sell_price) > 0 ? parseNum(f.sell_price) : suggested
   const profit = price - total
 
-  const active = materials.filter(m => m.active)
-  const cats = [...new Set(active.map(m => m.category || 'بدون تصنيف'))].sort()
-  const curTab = cats.includes(tab) ? tab : (cats[0] || '')
-  const shown = pickQ.trim()
-    ? active.filter(m => m.name.includes(pickQ.trim()))
-    : active.filter(m => (m.category || 'بدون تصنيف') === curTab)
+  const activeMaterials = materials.filter(m => m.active).map(m => ({ ...m, hint: m.unit }))
   function toggleMaterial(m) {
     if (used.has(m.id)) setLines(lines.filter(l => l.material_id !== m.id))
     else setLines([...lines, { material_id: m.id, qty: '' }])
+  }
+  function toggleTool(t) {
+    if (usedToolIds.has(t.id)) setToolLines(toolLines.filter(l => l.id !== t.id))
+    else setToolLines([...toolLines, { id: t.id, uses: '1' }])
   }
 
   async function save(e) {
@@ -151,6 +227,17 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
     if (!err) err = (await supabase.from('product_materials').delete().eq('product_id', id)).error
     const rows = lines.filter(l => parseNum(l.qty) > 0).map(l => ({ product_id: id, material_id: l.material_id, quantity: parseNum(l.qty) }))
     if (!err && rows.length) err = (await supabase.from('product_materials').insert(rows)).error
+    // من لا يرى التكلفة لا تظهر له الأدوات، فلا نغيّرها عند حفظه
+    if (canCost) {
+      const valid = toolLines.filter(l => parseNum(l.uses) > 0)
+      const isInk = l => String(l.id).startsWith('ink:')
+      const inkRows = valid.filter(isInk).map(l => ({ product_id: id, ink_type: l.id.slice(4), uses: parseNum(l.uses) }))
+      const toolRows = valid.filter(l => !isInk(l)).map(l => ({ product_id: id, tool_id: l.id, uses: parseNum(l.uses) }))
+      if (!err) err = (await supabase.from('product_tools').delete().eq('product_id', id)).error
+      if (!err && toolRows.length) err = (await supabase.from('product_tools').insert(toolRows)).error
+      if (!err) err = (await supabase.from('product_inks').delete().eq('product_id', id)).error
+      if (!err && inkRows.length) err = (await supabase.from('product_inks').insert(inkRows)).error
+    }
     setBusy(false)
     if (err) setError(dbError(err)); else onClose()
   }
@@ -169,7 +256,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
             <label>التصنيف<input value={f.category} onChange={set('category')} placeholder="شموع، هدايا، توزيعات…" /></label>
           </div>
 
-          <div className="bold" style={{ margin: '10px 0 6px' }}>الخامات الداخلة في القطعة الواحدة</div>
+          <div className="bold" style={{ margin: '10px 0 6px' }}>🧵 الخامات الداخلة في القطعة الواحدة</div>
           {lines.length === 0 && <div className="muted small">لم تُضف خامات بعد. اختر من القائمة أدناه.</div>}
           {lines.length > 0 && !readOnly && <div className="muted small">يمكن إدخال الكمية ككسر: مثلاً ملصق من ورقة تحتوي على ١٥ ملصقاً = <b dir="ltr">1/15</b> ورقة.</div>}
           {lines.map(l => {
@@ -186,33 +273,32 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
               </div>
             )
           })}
-          {!readOnly && (
-            <div className="picker">
-              <input className="picker-search" value={pickQ} onChange={e => setPickQ(e.target.value)} placeholder="🔍 ابحث عن خامة…" />
-              {!pickQ.trim() && (
-                <div className="tabs">
-                  {cats.map(c => (
-                    <button type="button" key={c} className={'tab' + (c === curTab ? ' on' : '')} onClick={() => setTab(c)}>
-                      {c} <span className="tab-count">{active.filter(m => (m.category || 'بدون تصنيف') === c).length}</span>
-                    </button>
-                  ))}
+          {!readOnly && <Picker items={activeMaterials} used={used} onToggle={toggleMaterial}
+            placeholder="🔍 ابحث عن خامة أو ورق أو لون…" empty="لا توجد خامات هنا. أضفها أولاً من صفحة الخامات." />}
+
+          {canCost && (
+            <>
+              <div className="bold" style={{ margin: '16px 0 6px' }}>🧰 الأدوات والأحبار المستخدمة في القطعة الواحدة</div>
+              {toolLines.length === 0 && <div className="muted small">لم تُضف أدوات بعد. اختر من القائمة أدناه ليُضاف نصيب القطعة منها إلى التكلفة.</div>}
+              {toolLines.length > 0 && !readOnly && <div className="muted small">الرقم هو عدد مرات الاستخدام للقطعة. إذا كانت المرة الواحدة تكفي ٢٠ قطعة فاكتب <b dir="ltr">1/20</b>.</div>}
+              {toolLines.map(l => (
+                <div key={l.id} className="recipe-line">
+                  <span className="grow">{toolById[l.id]?.name || 'أداة'}</span>
+                  <input value={l.uses} onChange={e => setToolLines(toolLines.map(x => x.id === l.id ? { ...x, uses: e.target.value } : x))}
+                    className="qty" required title="عدد مرات الاستخدام، ويمكن إدخال كسر مثل 1/20" />
+                  <span className="unit-tag">مرة</span>
+                  <span className="muted small line-cost">{money(toolLineCost(l))}</span>
+                  {!readOnly && <button type="button" className="icon-btn" onClick={() => setToolLines(toolLines.filter(x => x.id !== l.id))}>✕</button>}
                 </div>
-              )}
-              <div className="chips">
-                {shown.length === 0 && <span className="muted small">لا توجد خامات هنا. أضفها أولاً من صفحة الخامات.</span>}
-                {shown.map(m => (
-                  <button type="button" key={m.id} className={'chip' + (used.has(m.id) ? ' on' : '')} onClick={() => toggleMaterial(m)}>
-                    {used.has(m.id) ? '✓ ' : '+ '}{m.name}
-                    <span className="chip-unit">{m.unit}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+              ))}
+              {!readOnly && <Picker items={toolItems.filter(t => t.active)} used={usedToolIds} onToggle={toggleTool}
+                placeholder="🔍 ابحث عن أداة أو قالب أو حبر…" empty="لا توجد أدوات هنا. أضفها أولاً من صفحة الأدوات والمستهلكات." />}
+            </>
           )}
 
           {canCost && (
             <div className="two even" style={{ marginTop: 10 }}>
-              <label>المصنعية / التغليف / تكاليف أخرى للقطعة (ج.م)<input value={f.extra_cost} onChange={set('extra_cost')} inputMode="decimal" placeholder="0" /></label>
+              <label>مبالغ أخرى للقطعة: مصنعية، تغليف… (ج.م)<input value={f.extra_cost} onChange={set('extra_cost')} inputMode="decimal" placeholder="0" /></label>
               <label>هامش الربح %<input value={f.margin_percent} onChange={set('margin_percent')} inputMode="decimal" /></label>
             </div>
           )}
@@ -220,7 +306,9 @@ function ProductForm({ product, recipe, materials, costs, canCost, readOnly, onC
           {canCost && (
             <div className="calc-box">
               <div><span>تكلفة الخامات</span><b>{money(mc)}</b></div>
-              <div><span>التكلفة الكلية</span><b>{money(total)}</b></div>
+              <div><span>الأدوات والأحبار</span><b>{money(tc)}</b></div>
+              {extra > 0 && <div><span>مبالغ أخرى</span><b>{money(extra)}</b></div>}
+              <div><span>التكلفة الكاملة للقطعة</span><b>{money(total)}</b></div>
               <div><span>السعر المقترح (+{num(parseNum(f.margin_percent) || 0, 1)}%)</span><b>{money(suggested)}</b></div>
             </div>
           )}
