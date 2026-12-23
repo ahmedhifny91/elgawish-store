@@ -4,10 +4,12 @@ import { useLive } from './live'
 import { Modal } from './Modal.jsx'
 import { parseNum, num, money, roundPrice, dbError } from './utils'
 
-// يعرض 0.05 على شكل 1/20 كما أُدخلت
-function showUses(v) {
-  const n = Number(v), d = Math.round(1 / n)
-  return n < 1 && Math.abs(1 / d - n) < 0.000001 ? `1/${d}` : String(n)
+// كمية الدفعة من كمية القطعة المحفوظة (يعرض 0.05 على شكل 1/20 كما أُدخلت)
+function showQty(v, batch = 1) {
+  const x = Number(v) * batch
+  const n = Math.abs(x - Math.round(x * 1000) / 1000) < 0.000001 * batch ? Math.round(x * 1000) / 1000 : Number(x.toFixed(6))
+  const d = Math.round(1 / n)
+  return n < 1 && Math.abs(1 / d - n) < 0.000001 * batch && ![1, 2, 4, 5, 10].includes(d) ? `1/${d}` : String(n)
 }
 
 export default function Products({ can }) {
@@ -67,7 +69,7 @@ export default function Products({ can }) {
   const canMake = id => {
     const rs = recipeOf(id)
     if (!rs.length) return null
-    return Math.floor(Math.min(...rs.map(r => Number(matById[r.material_id]?.quantity || 0) / Number(r.quantity))))
+    return Math.floor(Math.min(...rs.map(r => Number(matById[r.material_id]?.quantity || 0) / Number(r.quantity))) + 0.001)
   }
 
   const filtered = products.filter(p => p.active || modal === 'hidden')
@@ -176,11 +178,15 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
     extra_cost: product?.extra_cost ?? '', margin_percent: product?.margin_percent ?? 30,
     sell_price: product?.sell_price ?? '', active: product?.active ?? true,
   })
-  const [lines, setLines] = useState(recipe.map(r => ({ material_id: r.material_id, qty: String(Number(r.quantity)) })))
+  // الكميات في النموذج للدفعة كاملة، وتُحفظ للقطعة الواحدة
+  const [batch, setBatch] = useState(String(Number(product?.batch_qty || 1)))
+  const pieces = parseNum(batch) > 0 ? parseNum(batch) : 1
+  const saved = Number(product?.batch_qty || 1)
+  const [lines, setLines] = useState(recipe.map(r => ({ material_id: r.material_id, qty: showQty(r.quantity, saved) })))
   // الأدوات والأحبار في قائمة واحدة: المفتاح رقم الأداة أو "ink:النوع"
   const [toolLines, setToolLines] = useState([
-    ...usedInks.map(r => ({ id: 'ink:' + r.ink_type, uses: showUses(r.uses) })),
-    ...usedTools.map(r => ({ id: r.tool_id, uses: showUses(r.uses) })),
+    ...usedInks.map(r => ({ id: 'ink:' + r.ink_type, uses: showQty(r.uses, saved) })),
+    ...usedTools.map(r => ({ id: r.tool_id, uses: showQty(r.uses, saved) })),
   ])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -188,7 +194,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
   const matById = Object.fromEntries(materials.map(m => [m.id, m]))
   const used = new Set(lines.map(l => l.material_id))
 
-  const mc = lines.reduce((s, l) => s + (parseNum(l.qty) || 0) * (costs[l.material_id] || 0), 0)
+  const mc = lines.reduce((s, l) => s + (parseNum(l.qty) || 0) * (costs[l.material_id] || 0), 0) / pieces
   const toolItems = [
     ...Object.entries(inkRates).filter(([type, rate]) => rate > 0 || toolLines.some(l => l.id === 'ink:' + type))
       .map(([type, rate]) => ({ id: 'ink:' + type, ink_type: type, name: `أحبار ${type}`, category: 'أحبار', cost: rate, active: true })),
@@ -196,13 +202,17 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
   ].map(t => ({ ...t, hint: money(t.cost) }))
   const toolById = Object.fromEntries(toolItems.map(t => [t.id, t]))
   const usedToolIds = new Set(toolLines.map(l => l.id))
-  const toolLineCost = l => (parseNum(l.uses) || 0) * (toolById[l.id]?.cost || 0)
+  const toolLineCost = l => (parseNum(l.uses) || 0) * (toolById[l.id]?.cost || 0) / pieces
   const tc = toolLines.reduce((s, l) => s + toolLineCost(l), 0)
   const extra = parseNum(f.extra_cost) || 0
   const total = mc + tc + extra
   const suggested = roundPrice(total * (1 + (parseNum(f.margin_percent) || 0) / 100))
   const price = parseNum(f.sell_price) > 0 ? parseNum(f.sell_price) : suggested
   const profit = price - total
+  const noPrice = canCost ? [
+    ...lines.filter(l => !(costs[l.material_id] > 0)).map(l => matById[l.material_id]?.name),
+    ...toolLines.filter(l => !(toolById[l.id]?.cost > 0)).map(l => toolById[l.id]?.name),
+  ].filter(Boolean) : []
 
   const activeMaterials = materials.filter(m => m.active).map(m => ({ ...m, hint: m.unit }))
   function toggleMaterial(m) {
@@ -215,9 +225,12 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
   }
 
   async function save(e) {
-    e.preventDefault(); setBusy(true); setError('')
+    e.preventDefault(); setError('')
+    if (!(parseNum(batch) > 0)) return setError('يرجى إدخال عدد القطع الناتجة من الدفعة')
+    if (lines.some(l => !(parseNum(l.qty) > 0)) || toolLines.some(l => !(parseNum(l.uses) > 0))) return setError('يرجى إدخال كمية صحيحة لكل خامة وأداة')
+    setBusy(true)
     const payload = {
-      name: f.name.trim(), category: f.category.trim() || null, description: f.description.trim() || null,
+      batch_qty: pieces, name: f.name.trim(), category: f.category.trim() || null, description: f.description.trim() || null,
       sell_price: parseNum(f.sell_price) > 0 ? parseNum(f.sell_price) : null, active: f.active,
       ...(canCost ? { extra_cost: parseNum(f.extra_cost) || 0, margin_percent: parseNum(f.margin_percent) || 0 } : {}),
     }
@@ -225,14 +238,14 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
     if (isNew) { const r = await supabase.from('products').insert(payload).select('id').single(); err = r.error; id = r.data?.id }
     else err = (await supabase.from('products').update(payload).eq('id', id)).error
     if (!err) err = (await supabase.from('product_materials').delete().eq('product_id', id)).error
-    const rows = lines.filter(l => parseNum(l.qty) > 0).map(l => ({ product_id: id, material_id: l.material_id, quantity: parseNum(l.qty) }))
+    const rows = lines.filter(l => parseNum(l.qty) > 0).map(l => ({ product_id: id, material_id: l.material_id, quantity: parseNum(l.qty) / pieces }))
     if (!err && rows.length) err = (await supabase.from('product_materials').insert(rows)).error
     // من لا يرى التكلفة لا تظهر له الأدوات، فلا نغيّرها عند حفظه
     if (canCost) {
       const valid = toolLines.filter(l => parseNum(l.uses) > 0)
       const isInk = l => String(l.id).startsWith('ink:')
-      const inkRows = valid.filter(isInk).map(l => ({ product_id: id, ink_type: l.id.slice(4), uses: parseNum(l.uses) }))
-      const toolRows = valid.filter(l => !isInk(l)).map(l => ({ product_id: id, tool_id: l.id, uses: parseNum(l.uses) }))
+      const inkRows = valid.filter(isInk).map(l => ({ product_id: id, ink_type: l.id.slice(4), uses: parseNum(l.uses) / pieces }))
+      const toolRows = valid.filter(l => !isInk(l)).map(l => ({ product_id: id, tool_id: l.id, uses: parseNum(l.uses) / pieces }))
       if (!err) err = (await supabase.from('product_tools').delete().eq('product_id', id)).error
       if (!err && toolRows.length) err = (await supabase.from('product_tools').insert(toolRows)).error
       if (!err) err = (await supabase.from('product_inks').delete().eq('product_id', id)).error
@@ -256,19 +269,23 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
             <label>التصنيف<input value={f.category} onChange={set('category')} placeholder="شموع، هدايا، توزيعات…" /></label>
           </div>
 
-          <div className="bold" style={{ margin: '10px 0 6px' }}>🧵 الخامات الداخلة في القطعة الواحدة</div>
+          <div className="sub-box" style={{ marginTop: 10 }}>
+            <label>عدد القطع الناتجة من الكميات التالية *<input value={batch} onChange={e => setBatch(e.target.value)} inputMode="decimal" required /></label>
+            <div className="muted small">مثال: إذا كانت الصبّة الواحدة تنتج ٦ شمعات فاكتب 6، ثم أدخل خامات الصبّة كاملة. يقسم النظام الخامات والأدوات على عدد القطع.</div>
+          </div>
+          <div className="bold" style={{ margin: '10px 0 6px' }}>🧵 الخامات {pieces === 1 ? 'الداخلة في القطعة الواحدة' : `المستخدمة لإنتاج ${num(pieces)} قطعة`}</div>
           {lines.length === 0 && <div className="muted small">لم تُضف خامات بعد. اختر من القائمة أدناه.</div>}
           {lines.length > 0 && !readOnly && <div className="muted small">يمكن إدخال الكمية ككسر: مثلاً ملصق من ورقة تحتوي على ١٥ ملصقاً = <b dir="ltr">1/15</b> ورقة.</div>}
           {lines.map(l => {
             const m = matById[l.material_id]
-            const lineCost = (parseNum(l.qty) || 0) * (costs[l.material_id] || 0)
+            const lineCost = (parseNum(l.qty) || 0) * (costs[l.material_id] || 0) / pieces
             return (
               <div key={l.material_id} className="recipe-line">
                 <span className="grow">{m?.name}</span>
                 <input value={l.qty} onChange={e => setLines(lines.map(x => x.material_id === l.material_id ? { ...x, qty: e.target.value } : x))}
                   placeholder="الكمية" className="qty" required title="يمكن إدخال كسر مثل 1/15" />
                 <span className="unit-tag">{m?.unit}</span>
-                {canCost && <span className="muted small line-cost">{money(lineCost)}</span>}
+                {canCost && <span className="muted small line-cost">{costs[l.material_id] > 0 ? <>{money(lineCost)}{pieces !== 1 && ' للقطعة'}</> : <span className="neg">بلا سعر</span>}</span>}
                 {!readOnly && <button type="button" className="icon-btn" onClick={() => setLines(lines.filter(x => x.material_id !== l.material_id))}>✕</button>}
               </div>
             )
@@ -278,16 +295,16 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
 
           {canCost && (
             <>
-              <div className="bold" style={{ margin: '16px 0 6px' }}>🧰 الأدوات والأحبار المستخدمة في القطعة الواحدة</div>
+              <div className="bold" style={{ margin: '16px 0 6px' }}>🧰 الأدوات والأحبار {pieces === 1 ? 'المستخدمة في القطعة الواحدة' : `المستخدمة لإنتاج ${num(pieces)} قطعة`}</div>
               {toolLines.length === 0 && <div className="muted small">لم تُضف أدوات بعد. اختر من القائمة أدناه ليُضاف نصيب القطعة منها إلى التكلفة.</div>}
-              {toolLines.length > 0 && !readOnly && <div className="muted small">الرقم هو عدد مرات الاستخدام للقطعة. إذا كانت المرة الواحدة تكفي ٢٠ قطعة فاكتب <b dir="ltr">1/20</b>.</div>}
+              {toolLines.length > 0 && !readOnly && <div className="muted small">الرقم هو عدد مرات استخدام الأداة {pieces === 1 ? 'للقطعة. إذا كانت المرة الواحدة تكفي أكثر من قطعة فاكتب عدد القطع في الخانة أعلاه' : `لإنتاج الـ ${num(pieces)} قطعة كلها`}.</div>}
               {toolLines.map(l => (
                 <div key={l.id} className="recipe-line">
                   <span className="grow">{toolById[l.id]?.name || 'أداة'}</span>
                   <input value={l.uses} onChange={e => setToolLines(toolLines.map(x => x.id === l.id ? { ...x, uses: e.target.value } : x))}
                     className="qty" required title="عدد مرات الاستخدام، ويمكن إدخال كسر مثل 1/20" />
                   <span className="unit-tag">مرة</span>
-                  <span className="muted small line-cost">{money(toolLineCost(l))}</span>
+                  <span className="muted small line-cost">{toolById[l.id]?.cost > 0 ? <>{money(toolLineCost(l))}{pieces !== 1 && ' للقطعة'}</> : <span className="neg">بلا سعر</span>}</span>
                   {!readOnly && <button type="button" className="icon-btn" onClick={() => setToolLines(toolLines.filter(x => x.id !== l.id))}>✕</button>}
                 </div>
               ))}
@@ -305,6 +322,7 @@ function ProductForm({ product, recipe, materials, costs, canCost, tools, inkRat
 
           {canCost && (
             <div className="calc-box">
+              {noPrice.length > 0 && <div className="neg small"><span>⚠️ التكلفة ناقصة، لا يوجد سعر لـ: {noPrice.join('، ')}</span></div>}
               <div><span>تكلفة الخامات</span><b>{money(mc)}</b></div>
               <div><span>الأدوات والأحبار</span><b>{money(tc)}</b></div>
               {extra > 0 && <div><span>مبالغ أخرى</span><b>{money(extra)}</b></div>}
@@ -361,7 +379,7 @@ function Produce({ product, recipe, matById, onClose }) {
               <tbody>
                 {recipe.map(r => {
                   const m = matById[r.material_id]
-                  const need = Number(r.quantity) * (n || 0)
+                  const need = Math.round(Number(r.quantity) * (n || 0) * 1000) / 1000
                   return (
                     <tr key={r.material_id} className={need > Number(m?.quantity || 0) ? 'neg' : ''}>
                       <td>{m?.name}</td><td>{num(need, 3)} {m?.unit}</td><td>{num(m?.quantity, 3)}</td>

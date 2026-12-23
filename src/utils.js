@@ -55,9 +55,9 @@ export function parseNum(v) {
     const d = Number(frac[2].replace('٫', '.'))
     return d ? Number(frac[1].replace('٫', '.')) / d : NaN
   }
-  const s = raw
-    .replace(/[٠-٩]/g, d => AR_DIGITS.indexOf(d))
-    .replace(/[۰-۹]/g, d => FA_DIGITS.indexOf(d))
+  // 1,500 = ألف وخمسمائة، أما 12,5 فهي 12.5
+  const plain = raw.replace(/[\s٬]/g, '')
+  const s = (/^-?[1-9]\d{0,2}(,\d{3})+([.٫]\d+)?$/.test(plain) ? plain.replace(/,/g, '') : plain)
     .replace(/[٫,]/g, '.')
     .replace(/[^\d.-]/g, '')
   return s === '' ? NaN : Number(s)
@@ -74,7 +74,7 @@ export function money(n) {
 
 export function roundPrice(n) {
   // تقريب سعر البيع لأقرب ٥ جنيه
-  return Math.ceil(Number(n || 0) / 5) * 5
+  return Math.ceil(Math.round(Number(n || 0) * 100) / 500) * 5
 }
 
 export function dbError(error) {

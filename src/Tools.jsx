@@ -60,7 +60,7 @@ export default function Tools({ can }) {
         <div className="card empty">
           <div className="big-icon">🧰</div>
           <p className="muted">أضف الأدوات والمستلزمات التي تُستهلك أثناء العمل، مثل الطابعة والقوالب.<br />
-            أدخل سعرها والعدد التقريبي للطلبات التي تكفيها، وسيحتسب النظام نصيب كل طلب منها في التكلفة والربح.</p>
+            أدخل سعرها والعدد التقريبي لمرات استخدامها، وسيحتسب النظام نصيب كل قطعة منها في التكلفة.</p>
         </div>
       ) : (
         <div className="tools-grid">
@@ -80,8 +80,8 @@ export default function Tools({ can }) {
                 </div>
                 <div className="tool-nums">
                   <div><span className="muted small">السعر</span><b>{money(t.price)}</b></div>
-                  <div><span className="muted small">العمر التقديري</span><b>{num(t.life_uses)} طلب</b></div>
-                  <div><span className="muted small">تكلفة الطلب</span><b>{money(t.per_use_cost)}</b></div>
+                  <div><span className="muted small">العمر التقديري</span><b>{num(t.life_uses)} مرة</b></div>
+                  <div><span className="muted small">تكلفة المرة</span><b>{money(t.per_use_cost)}</b></div>
                 </div>
                 <div className="life">
                   <div className="life-bar"><div className={done ? 'over' : pct > 80 ? 'near' : ''} style={{ width: pct + '%' }} /></div>
@@ -145,7 +145,7 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault(); setError('')
     if (!f.name.trim()) return setError('يرجى إدخال اسم الأداة')
-    if (!(price >= 0) || !(life > 0)) return setError('يرجى إدخال السعر والعمر التقديري بعدد الطلبات')
+    if (!(price >= 0) || !(life > 0)) return setError('يرجى إدخال السعر والعمر التقديري بعدد مرات الاستخدام')
     setBusy(true)
     try {
       const payload = { name: f.name.trim(), category: f.category || null, price, life_uses: life, auto_apply: f.auto_apply, active: f.active, notes: f.notes.trim() || null }
@@ -180,9 +180,9 @@ function ToolForm({ tool, inkEdit, canExpense, used, onClose, onSaved }) {
         <label>الاسم *<input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="مثال: طابعة إبسون، قالب شمع على شكل قلب" autoFocus={isNew} /></label>
         <div className="two even">
           <label>السعر (ج.م) *<input value={f.price} onChange={e => setF({ ...f, price: e.target.value })} inputMode="decimal" /></label>
-          <label>العمر التقديري (عدد الطلبات) *<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" placeholder="مثال: 300" /></label>
+          <label>العمر التقديري (عدد مرات الاستخدام) *<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" placeholder="مثال: 300" /></label>
         </div>
-        {per != null && <div className="hint-box">نصيب كل طلب: <b>{money(per)}</b>{!isNew && Number(tool.price) !== price && ' (يُطبَّق السعر الجديد على الطلبات القادمة فقط)'}</div>}
+        {per != null && <div className="hint-box">تكلفة الاستخدام الواحد: <b>{money(per)}</b>{!isNew && Number(tool.price) !== price && ' (يُطبَّق السعر الجديد على الطلبات القادمة فقط)'}</div>}
         <label className="check"><input type="checkbox" checked={f.auto_apply} onChange={e => setF({ ...f, auto_apply: e.target.checked })} /> تُحتسب تلقائياً على الطلبات الخاصة</label>
         <div className="muted small">الطلب الخاص هو طلب بلا منتج مسجّل. أما المنتجات فتُحدَّد أدواتها من صفحة المنتجات، وتُحتسب على الطلب حسب الكمية.</div>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشطة (ألغِ التحديد إذا تعطّلت الأداة أو توقف استخدامها)</label>}
@@ -217,7 +217,7 @@ function RenewForm({ tool, canExpense, onClose, onSaved }) {
   async function save(e) {
     e.preventDefault(); setError('')
     const price = parseNum(f.price), life = parseNum(f.life_uses)
-    if (!(price >= 0) || !(life > 0)) return setError('يرجى إدخال السعر والعمر التقديري بعدد الطلبات')
+    if (!(price >= 0) || !(life > 0)) return setError('يرجى إدخال السعر والعمر التقديري بعدد مرات الاستخدام')
     setBusy(true)
     try {
       const { error } = await supabase.from('tools').update({ price, life_uses: life, renewed_at: new Date().toISOString(), bought_at: exp.on ? exp.date : todayStr(), active: true }).eq('id', tool.id)
@@ -233,7 +233,7 @@ function RenewForm({ tool, canExpense, onClose, onSaved }) {
         <p className="muted small">سيُعاد تصفير عدّاد الاستخدام، وتبقى تكلفة الطلبات السابقة كما هي.</p>
         <div className="two even">
           <label>السعر (ج.م)<input value={f.price} onChange={e => setF({ ...f, price: e.target.value })} inputMode="decimal" autoFocus /></label>
-          <label>العمر التقديري (عدد الطلبات)<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" /></label>
+          <label>العمر التقديري (عدد مرات الاستخدام)<input value={f.life_uses} onChange={e => setF({ ...f, life_uses: e.target.value })} inputMode="decimal" /></label>
         </div>
         {canExpense && <ExpenseFields e={exp} setE={setExp} />}
         {error && <div className="alert">{error}</div>}

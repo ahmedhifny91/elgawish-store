@@ -63,7 +63,7 @@ export default function Inks({ onCost, onEdit }) {
               <div className={'ink-qty' + (q <= 0 ? ' neg' : q <= 1 ? ' low' : '')}>{num(q, 0)} <span className="small">عبوة</span></div>
               <div className="muted small">
                 {Number(x.avg_cost) > 0 ? <>متوسط سعر العبوة {money(x.avg_cost)}</> : <span className="neg">لم يُحدَّد سعر العبوة (اضغط ✏️)</span>}
-                <br />تكفي العبوة {num(x.orders_per_bottle, 0)} طلب · {money(x.per_order_cost)} للطلب
+                <br />تكفي العبوة {num(x.orders_per_bottle, 0)} مرة طباعة · {money(x.per_order_cost)} للمرة
                 {last[x.id] && <><br />آخر نفاد: {shortDate(last[x.id])}</>}
                 {!x.active && <><br />موقوف</>}
               </div>
@@ -201,7 +201,7 @@ function InkEditor({ ink, type, next, onClose, onSaved }) {
     const price = f.avg_cost.trim() === '' ? 0 : parseNum(f.avg_cost)
     if (!(price >= 0)) return setError('يرجى إدخال سعر العبوة بشكل صحيح')
     if (!f.name.trim()) return setError('يرجى إدخال اسم اللون')
-    if (!(life > 0)) return setError('يرجى إدخال عدد الطلبات التي تكفيها العبوة')
+    if (!(life > 0)) return setError('يرجى إدخال عدد مرات الطباعة التي تكفيها العبوة')
     if (!(q >= 0)) return setError('يرجى إدخال الرصيد بشكل صحيح')
     setBusy(true)
     const payload = { name: f.name.trim(), ink_type: f.ink_type, color: f.color, orders_per_bottle: life, quantity: q, avg_cost: price, in_set: f.in_set, active: f.active }
@@ -230,12 +230,12 @@ function InkEditor({ ink, type, next, onClose, onSaved }) {
           ))}
         </div>
         <div className="two even">
-          <label>تكفي العبوة (عدد الطلبات) *<input value={f.orders_per_bottle} onChange={e => setF({ ...f, orders_per_bottle: e.target.value })} inputMode="decimal" /></label>
+          <label>تكفي العبوة (عدد مرات الطباعة) *<input value={f.orders_per_bottle} onChange={e => setF({ ...f, orders_per_bottle: e.target.value })} inputMode="decimal" /></label>
           <label>الرصيد الحالي (عبوة)<input value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} inputMode="decimal" /></label>
         </div>
         <label>سعر العبوة الواحدة (ج.م)<input value={f.avg_cost} onChange={e => setF({ ...f, avg_cost: e.target.value })} inputMode="decimal" placeholder="مثال: 50" /></label>
-        {parseNum(f.avg_cost) > 0 && parseNum(f.orders_per_bottle) > 0 && <div className="hint-box">نصيب كل طلب من هذا اللون: <b>{money(parseNum(f.avg_cost) / parseNum(f.orders_per_bottle))}</b></div>}
-        <div className="muted small">يُستخدم عدد الطلبات لحساب نصيب كل طلب من سعر العبوة. لإضافة عبوات مشتراة استخدم «تسجيل شراء» حتى يُحتسب سعرها ويُسجَّل في المصروفات.</div>
+        {parseNum(f.avg_cost) > 0 && parseNum(f.orders_per_bottle) > 0 && <div className="hint-box">تكلفة هذا اللون في المرة الواحدة: <b>{money(parseNum(f.avg_cost) / parseNum(f.orders_per_bottle))}</b></div>}
+        <div className="muted small">يُستخدم عدد مرات الطباعة لحساب تكلفة المرة الواحدة من سعر العبوة. لإضافة عبوات مشتراة استخدم «تسجيل شراء» حتى يُحتسب سعرها ويُسجَّل في المصروفات.</div>
         <label className="check"><input type="checkbox" checked={f.in_set} onChange={e => setF({ ...f, in_set: e.target.checked })} /> ضمن المجموعة (يُضاف عند شراء مجموعة كاملة)</label>
         {!isNew && <label className="check"><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> نشط (ألغِ التحديد إذا توقف استخدام هذا اللون)</label>}
         {error && <div className="alert">{error}</div>}
