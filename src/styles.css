@@ -172,7 +172,7 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .clickable:hover { border-color: var(--brand); }
 .danger-text { color: var(--danger) !important; }
 .pre { white-space: pre-line; }
-@media (max-width: 760px) { .three { grid-template-columns: 1fr; } .recipe-line { flex-wrap: wrap; } }
+@media (max-width: 760px) { .three { grid-template-columns: 1fr; } .recipe-line { flex-wrap: wrap; } .recipe-line .grow { flex: 1 0 100%; font-weight: 600; } .recipe-line .line-cost { flex: 1; } }
 .nav-label .short { display: none; }
 @media (max-width: 760px) {
   .sidebar nav { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
